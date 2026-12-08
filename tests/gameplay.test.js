@@ -401,3 +401,37 @@ test("formatElapsedTime and bestTime record tracking work accurately across comp
   game.triggerGameOver("Test fail");
   assert.equal(game.state.progress.completed[1].bestTime, 28.1);
 });
+
+test("calculateEfficiencyStars rates 1-3 stars fairly and preserves bestStars", () => {
+  assert.equal(game.formatStarRating(3), "★★★");
+  assert.equal(game.formatStarRating(1), "★☆☆");
+
+  assert.equal(
+    game.calculateEfficiencyStars({ remainingMoves: 10, maxMoves: 24, refundsEarned: 1, elapsedTime: 25 }),
+    3
+  );
+  assert.equal(
+    game.calculateEfficiencyStars({ remainingMoves: 5, maxMoves: 24, refundsEarned: 0, elapsedTime: 70 }),
+    2
+  );
+  assert.equal(
+    game.calculateEfficiencyStars({ remainingMoves: 0, maxMoves: 24, refundsEarned: 0, elapsedTime: 90 }),
+    1
+  );
+
+  // Verify bestStars keeps highest earned rating
+  game.state.progress.completed = {};
+  resetToTestState({ levelIndex: 0 });
+  game.state.remainingMoves = 10;
+  game.state.refundsEarned = 2;
+  game.state.elapsedTime = 20;
+  game.completeLevel();
+  assert.equal(game.state.progress.completed[1].bestStars, 3);
+
+  resetToTestState({ levelIndex: 0 });
+  game.state.remainingMoves = 0;
+  game.state.refundsEarned = 0;
+  game.state.elapsedTime = 95;
+  game.completeLevel();
+  assert.equal(game.state.progress.completed[1].bestStars, 3);
+});

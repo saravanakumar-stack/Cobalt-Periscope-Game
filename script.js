@@ -1173,6 +1173,28 @@ function formatProgressSummary() {
   return `Progress saved locally • ${doneCount}/${LEVELS.length} Sectors Completed • Highest Unlocked: Level ${state.progress.unlockedLevel}`;
 }
 
+function formatStarRating(stars) {
+  const clamped = Math.max(0, Math.min(3, Math.round(Number(stars) || 0)));
+  return "★".repeat(clamped) + "☆".repeat(3 - clamped);
+}
+
+function calculateEfficiencyStars({ remainingMoves, maxMoves, refundsEarned, elapsedTime }) {
+  const safeMax = Math.max(1, Number(maxMoves) || 1);
+  const rem = Math.max(0, Number(remainingMoves) || 0);
+  const refunds = Math.max(0, Number(refundsEarned) || 0);
+  const time = Math.max(0, Number(elapsedTime) || 0);
+
+  const threeStarThreshold = Math.max(4, Math.ceil(safeMax * 0.35));
+  if (rem >= threeStarThreshold && (refunds >= 1 || time <= 45)) {
+    return 3;
+  }
+  const twoStarThreshold = Math.max(2, Math.floor(safeMax * 0.2));
+  if (rem >= twoStarThreshold || (refunds >= 1 && rem >= 1)) {
+    return 2;
+  }
+  return 1;
+}
+
 function formatElapsedTime(seconds) {
   const safe = Math.max(0, Number(seconds) || 0);
   const totalSec = Math.floor(safe);
@@ -1195,11 +1217,11 @@ function renderLevelSelectCards() {
     const card = document.createElement("article");
     card.className = `level-card ${unlocked ? "unlocked" : "locked"}`;
 
-    const bestTimeStr = record && typeof record.bestTime === "number"
-      ? ` • Best: ${formatElapsedTime(record.bestTime)}`
+    const bestStarsStr = record && record.bestStars
+      ? ` <span class="stars-display" aria-label="${record.bestStars} of 3 stars">${formatStarRating(record.bestStars)}</span>`
       : "";
     const statusLine = record
-      ? `COMPLETED • Best Left: ${record.bestMovesLeft} moves${bestTimeStr}`
+      ? `COMPLETED • Best Left: ${record.bestMovesLeft} moves${bestTimeStr}${bestStarsStr}`
       : unlocked
         ? "UNLOCKED • Ready for deployment"
         : `LOCKED • Complete Level ${lvl.id - 1} to unlock`;
@@ -1984,10 +2006,19 @@ function completeLevel() {
   const bestTime = hasPrevTime ? Math.min(prev.bestTime, state.elapsedTime) : state.elapsedTime;
   const isNewBestTime = !hasPrevTime || state.elapsedTime < prev.bestTime;
 
+  const stars = calculateEfficiencyStars({
+    remainingMoves: state.remainingMoves,
+    maxMoves: state.maxMoves,
+    refundsEarned: state.refundsEarned,
+    elapsedTime: state.elapsedTime
+  });
+  const bestStars = prev && prev.bestStars ? Math.max(prev.bestStars, stars) : stars;
+
   state.progress.completed[lvlId] = {
     bestMovesLeft: bestLeft,
     bestRefunds: bestRefunds,
-    bestTime
+    bestTime,
+    bestStars
   };
 
   if (lvlId >= state.progress.unlockedLevel && lvlId < LEVELS.length) {
@@ -1998,11 +2029,11 @@ function completeLevel() {
 
   const statsMarkup = `
     <div class="stat-cell"><span class="k">SECTOR</span><span class="v">${state.level.code}: ${state.level.name}</span></div>
+    <div class="stat-cell"><span class="k">EFFICIENCY RATING</span><span class="v stars-display">${formatStarRating(stars)} (${stars}/3)</span></div>
     <div class="stat-cell"><span class="k">REMAINING BUDGET</span><span class="v">${state.remainingMoves} / ${state.maxMoves}</span></div>
     <div class="stat-cell"><span class="k">MISSION TIME</span><span class="v">${formatElapsedTime(state.elapsedTime)}${isNewBestTime ? " ★" : ""}</span></div>
     <div class="stat-cell"><span class="k">BEST TIME</span><span class="v">${formatElapsedTime(bestTime)}</span></div>
     <div class="stat-cell"><span class="k">EXACT-MATCH REFUNDS</span><span class="v">+${state.refundsEarned} STEPS</span></div>
-    <div class="stat-cell"><span class="k">PRISM ROTATIONS</span><span class="v">${state.prismRotations}</span></div>
   `;
 
   if (state.currentLevelIndex === LEVELS.length - 1) {
@@ -2017,14 +2048,19 @@ function completeLevel() {
 
 function openVictoryModal() {
   if (!dom.victoryStats || !dom.modalVictory) return;
-  const totalBestMoves = Object.values(state.progress.completed).reduce(
+  const completedEntries = Object.values(state.progress.completed);
+  const totalBestMoves = completedEntries.reduce(
     (sum, item) => sum + (item.bestMovesLeft || 0),
+    0
+  );
+  const totalStars = completedEntries.reduce(
+    (sum, item) => sum + (item.bestStars || 0),
     0
   );
   dom.victoryStats.innerHTML = `
     <div class="stat-cell"><span class="k">SECTORS CLEARED</span><span class="v">${LEVELS.length} / ${LEVELS.length}</span></div>
+    <div class="stat-cell"><span class="k">TOTAL STARS</span><span class="v stars-display">${totalStars} / ${LEVELS.length * 3} ★</span></div>
     <div class="stat-cell"><span class="k">FINAL BUDGET LEFT</span><span class="v">${state.remainingMoves} / ${state.maxMoves}</span></div>
-    <div class="stat-cell"><span class="k">FINAL REFUNDS</span><span class="v">+${state.refundsEarned}</span></div>
     <div class="stat-cell"><span class="k">COMBINED SURPLUS</span><span class="v">${totalBestMoves} MOVES</span></div>
   `;
   dom.modalVictory.classList.remove("hidden");
@@ -3448,6 +3484,8 @@ if (typeof module !== "undefined" && module.exports) {
     isReducedMotionActive,
     applyAccessibilityPreferences,
     formatElapsedTime,
+    formatStarRating,
+    calculateEfficiencyStars,
     formatProgressSummary,
     loadLevel,
     movePlayer,

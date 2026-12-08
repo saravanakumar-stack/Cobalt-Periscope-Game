@@ -749,6 +749,12 @@ body {
   color: var(--cobalt-bright);
 }
 
+.stars-display {
+  color: #fbbf24;
+  letter-spacing: 0.12em;
+  text-shadow: 0 0 10px rgba(251, 191, 36, 0.45);
+}
+
 /* Instructions */
 .instructions-grid {
   display: grid;
