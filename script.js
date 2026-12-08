@@ -804,12 +804,54 @@ function migrateSaveData(parsed) {
   };
 }
 
-function loadProgress() {
+function createDefaultProgress() {
   const defaultReduced = prefersSystemReducedMotion();
+  return {
+    version: SAVE_SCHEMA_VERSION,
+    unlockedLevel: 1,
+    completed: {},
+    stats: {
+      totalAttempts: 0,
+      totalMoves: 0,
+      totalRefunds: 0
+    },
+    soundOn: true,
+    volume: 0.8,
+    shakeOn: true,
+    particlesOn: true,
+    reducedMotion: defaultReduced,
+    animationIntensity: defaultReduced ? "minimal" : "full",
+    highContrast: false,
+    touchMode: "auto"
+  };
+}
+
+function quarantineCorruptedSave(raw) {
+  try {
+    if (typeof raw === "string" && raw.length > 0) {
+      localStorage.setItem(`${STORAGE_KEY}_corrupt_backup`, raw.slice(0, 4096));
+    }
+  } catch (err) {
+    // Ignore backup write failures
+  }
+}
+
+function loadProgress() {
+  state.saveRecoveryNotice = null;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw);
+      let parsed = null;
+      try {
+        parsed = JSON.parse(raw);
+      } catch (parseErr) {
+        quarantineCorruptedSave(raw);
+        state.progress = createDefaultProgress();
+        state.saveRecoveryNotice = "Corrupted save data was backed up and reset to defaults.";
+        saveProgress();
+        return;
+      }
+
       const migrated = migrateSaveData(parsed);
       if (migrated) {
         const { migratedFrom, ...clean } = migrated;
@@ -817,29 +859,17 @@ function loadProgress() {
         if (migratedFrom) {
           saveProgress();
         }
+      } else {
+        quarantineCorruptedSave(raw);
+        state.progress = createDefaultProgress();
+        state.saveRecoveryNotice = "Unrecognized save structure was backed up and reset to defaults.";
+        saveProgress();
       }
     } else {
-      state.progress = {
-        version: SAVE_SCHEMA_VERSION,
-        unlockedLevel: 1,
-        completed: {},
-        stats: {
-          totalAttempts: 0,
-          totalMoves: 0,
-          totalRefunds: 0
-        },
-        soundOn: true,
-        volume: 0.8,
-        shakeOn: true,
-        particlesOn: true,
-        reducedMotion: defaultReduced,
-        animationIntensity: defaultReduced ? "minimal" : "full",
-        highContrast: false,
-        touchMode: "auto"
-      };
+      state.progress = createDefaultProgress();
     }
   } catch (err) {
-    // Graceful fallback when localStorage is unavailable
+    state.progress = createDefaultProgress();
   }
 }
 
@@ -869,6 +899,9 @@ function initGame() {
   renderLevelSelectCards();
   updateTitleProgressNote();
   resizeMenuCanvas();
+  if (state.saveRecoveryNotice) {
+    announceStatus(state.saveRecoveryNotice, "polite");
+  }
 
   window.addEventListener("resize", handleViewportResize);
   window.addEventListener("orientationchange", () => {
@@ -5706,6 +5739,7 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     STORAGE_KEY,
     SAVE_SCHEMA_VERSION,
+    createDefaultProgress,
     sanitizeCompletedRecords,
     validateSaveData,
     migrateSaveData,

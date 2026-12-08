@@ -58,3 +58,28 @@ test("Task 110: validateSaveData and sanitizeCompletedRecords reject malformed p
   assert.equal(ok.normalized.completed["99"], undefined);
   assert.equal(ok.normalized.completed["2"], undefined);
 });
+
+test("Task 111: Corrupted save JSON or invalid structures quarantine backup and restore valid defaults", () => {
+  const prevStorage = globalThis.localStorage;
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v))
+  };
+
+  try {
+    store.set(game.STORAGE_KEY, "{broken-json");
+    game.loadProgress();
+    assert.equal(game.state.progress.version, game.SAVE_SCHEMA_VERSION);
+    assert.equal(game.state.progress.unlockedLevel, 1);
+    assert.ok(game.state.saveRecoveryNotice);
+    assert.equal(store.get(`${game.STORAGE_KEY}_corrupt_backup`), "{broken-json");
+
+    // Clean reload afterward clears notice and reads restored valid JSON
+    game.loadProgress();
+    assert.equal(game.state.saveRecoveryNotice, null);
+    assert.equal(JSON.parse(store.get(game.STORAGE_KEY)).version, game.SAVE_SCHEMA_VERSION);
+  } finally {
+    globalThis.localStorage = prevStorage;
+  }
+});
