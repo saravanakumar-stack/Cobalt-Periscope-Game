@@ -524,3 +524,30 @@ test("highContrast accessibility mode persists via localStorage and keeps 3 orig
     game.state.progress.highContrast = false;
   }
 });
+
+test("setMasterVolume clamps volume, persists via localStorage, and scales audio output", () => {
+  assert.equal(game.clampVolume(-0.5), 0);
+  assert.equal(game.clampVolume(1.5), 1);
+  assert.equal(game.clampVolume(0.45), 0.45);
+
+  const store = new Map();
+  const origLS = global.localStorage;
+  global.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v))
+  };
+  try {
+    game.setMasterVolume(0.35);
+    game.state.progress.volume = 0.8;
+    game.loadProgress();
+    assert.equal(game.state.progress.volume, 0.35);
+
+    // Volume 0 silences playTone cleanly
+    game.setMasterVolume(0);
+    game.state.progress.soundOn = true;
+    assert.equal(game.AudioEngine.playTone(440, 440, 0.1), false);
+  } finally {
+    global.localStorage = origLS;
+    game.state.progress.volume = 0.8;
+  }
+});

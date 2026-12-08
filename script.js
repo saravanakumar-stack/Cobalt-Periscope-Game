@@ -261,6 +261,7 @@ const state = {
     unlockedLevel: 1,
     completed: {},
     soundOn: true,
+    volume: 0.8,
     shakeOn: true,
     reducedMotion: false,
     highContrast: false,
@@ -311,14 +312,15 @@ const AudioEngine = {
   },
 
   playTone(freq, endFreq, duration, type = "sine", volume = 0.12, delay = 0) {
-    if (!state.progress.soundOn) return false;
+    const masterVol = clampVolume(state.progress.volume);
+    if (!state.progress.soundOn || masterVol <= 0) return false;
     const ctx = this.ensureContext();
     if (!ctx) return false;
 
     try {
       const now = ctx.currentTime + Math.max(0, delay);
       const safeDur = Math.max(0.01, duration);
-      const safeVol = Math.max(0.0001, volume);
+      const safeVol = Math.max(0.0001, volume * masterVol);
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
 
@@ -374,6 +376,11 @@ const AudioEngine = {
 
   wallBump() {
     this.playTone(115, 65, 0.08, "square", 0.06);
+  },
+
+  lockedExit() {
+    this.playTone(220, 165, 0.09, "triangle", 0.08, 0);
+    this.playTone(185, 130, 0.12, "triangle", 0.08, 0.07);
   },
 
   tremorWarn() {
@@ -471,6 +478,8 @@ function cacheDom() {
   // Modals
   dom.modalSettings = document.getElementById("modal-settings");
   dom.btnSettingSound = document.getElementById("btn-setting-sound");
+  dom.inputSettingVolume = document.getElementById("input-setting-volume");
+  dom.labelSettingVolume = document.getElementById("label-setting-volume");
   dom.btnSettingShake = document.getElementById("btn-setting-shake");
   dom.btnSettingReducedMotion = document.getElementById("btn-setting-reduced-motion");
   dom.btnSettingHighContrast = document.getElementById("btn-setting-high-contrast");
@@ -507,6 +516,18 @@ function cacheDom() {
 // ----------------------------------------------------------------------------
 // PROGRESS & SETTINGS PERSISTENCE
 // ----------------------------------------------------------------------------
+function clampVolume(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return 0.8;
+  return Math.max(0, Math.min(1, num));
+}
+
+function setMasterVolume(value) {
+  state.progress.volume = clampVolume(value);
+  saveProgress();
+  syncSettingsUI();
+}
+
 function prefersSystemReducedMotion() {
   return (
     typeof window !== "undefined" &&
@@ -539,6 +560,7 @@ function loadProgress() {
         unlockedLevel: Math.max(1, Math.min(LEVELS.length, Number(parsed.unlockedLevel) || 1)),
         completed: parsed.completed && typeof parsed.completed === "object" ? parsed.completed : {},
         soundOn: parsed.soundOn !== undefined ? Boolean(parsed.soundOn) : true,
+        volume: parsed.volume !== undefined ? clampVolume(parsed.volume) : 0.8,
         shakeOn: parsed.shakeOn !== undefined ? Boolean(parsed.shakeOn) : true,
         reducedMotion: parsed.reducedMotion !== undefined ? Boolean(parsed.reducedMotion) : defaultReduced,
         highContrast: parsed.highContrast !== undefined ? Boolean(parsed.highContrast) : false,
@@ -549,6 +571,7 @@ function loadProgress() {
         unlockedLevel: 1,
         completed: {},
         soundOn: true,
+        volume: 0.8,
         shakeOn: true,
         reducedMotion: defaultReduced,
         highContrast: false,
@@ -670,6 +693,15 @@ function bindUIEvents() {
     toggleSound();
     syncSettingsUI();
   });
+
+  if (dom.inputSettingVolume) {
+    dom.inputSettingVolume.addEventListener("input", (e) => {
+      setMasterVolume(Number(e.target.value) / 100);
+    });
+    dom.inputSettingVolume.addEventListener("change", () => {
+      AudioEngine.click();
+    });
+  }
 
   dom.btnSettingShake.addEventListener("click", () => {
     state.progress.shakeOn = !state.progress.shakeOn;
@@ -1280,6 +1312,13 @@ function syncSettingsUI() {
   if (dom.btnSettingSound) {
     dom.btnSettingSound.textContent = state.progress.soundOn ? "ON" : "OFF";
   }
+  if (dom.inputSettingVolume) {
+    const pct = Math.round(clampVolume(state.progress.volume) * 100);
+    dom.inputSettingVolume.value = String(pct);
+    if (dom.labelSettingVolume) {
+      dom.labelSettingVolume.textContent = `${pct}%`;
+    }
+  }
   if (dom.btnSettingShake) {
     dom.btnSettingShake.textContent = state.progress.shakeOn ? "ON" : "OFF";
   }
@@ -1630,7 +1669,7 @@ function movePlayer(dx, dy) {
   const tile = state.grid[targetY][targetX];
 
   if (tile === TILE_EXIT && state.level.requiresReceptor && !state.receptorPowered) {
-    AudioEngine.wallBump();
+    AudioEngine.lockedExit();
     showToast(getLockedExitMessage(), "warn", 2.4);
     spawnBurst(targetX + 0.5, targetY + 0.5, "#ffb020", 12, 2.4);
     return;
@@ -3637,6 +3676,8 @@ if (typeof module !== "undefined" && module.exports) {
     AudioEngine,
     loadProgress,
     saveProgress,
+    clampVolume,
+    setMasterVolume,
     isReducedMotionActive,
     isHighContrastActive,
     applyAccessibilityPreferences,
