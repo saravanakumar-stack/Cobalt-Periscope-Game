@@ -1793,6 +1793,71 @@ function movePlayer(dx, dy) {
   }
 }
 
+function validatePuzzleState(repair = false) {
+  const issues = [];
+  if (!state.level || !Array.isArray(state.grid) || state.grid.length !== state.rows) {
+    issues.push("Grid rows mismatch");
+    return { valid: false, issues };
+  }
+  if (state.rows === 0 || state.cols === 0 || state.grid.some((r) => !Array.isArray(r) || r.length !== state.cols)) {
+    issues.push("Non-rectangular grid");
+    return { valid: false, issues };
+  }
+
+  if (!isTileWalkable(state.player.x, state.player.y)) {
+    issues.push(`Player at non-walkable position (${state.player.x}, ${state.player.y})`);
+    if (repair && isTileWalkable(state.startPos.x, state.startPos.y)) {
+      state.player.x = state.startPos.x;
+      state.player.y = state.startPos.y;
+      state.player.renderX = state.startPos.x;
+      state.player.renderY = state.startPos.y;
+    }
+  }
+
+  const seenCoords = new Set();
+  let needsBeamRecalc = false;
+  state.periscopes.forEach((p) => {
+    if (p.x < 0 || p.x >= state.cols || p.y < 0 || p.y >= state.rows) {
+      issues.push(`Periscope ${p.id} out of bounds`);
+    }
+    const coordKey = `${p.x},${p.y}`;
+    if (seenCoords.has(coordKey)) {
+      issues.push(`Duplicate periscope at (${coordKey})`);
+    }
+    seenCoords.add(coordKey);
+    if (![0, 1, 2, 3].includes(p.dir)) {
+      issues.push(`Periscope ${p.id} invalid direction ${p.dir}`);
+      if (repair) {
+        p.dir = normalizeDirection(Math.round(Number(p.dir) || 0)) ?? 0;
+        p.visualAngle = p.dir * (Math.PI / 2);
+        needsBeamRecalc = true;
+      }
+    }
+  });
+
+  if (state.remainingMoves < 0 || !Number.isFinite(state.remainingMoves)) {
+    issues.push(`Invalid remainingMoves: ${state.remainingMoves}`);
+    if (repair) state.remainingMoves = 0;
+  }
+  if (state.elapsedTime < 0 || !Number.isFinite(state.elapsedTime)) {
+    issues.push(`Invalid elapsedTime: ${state.elapsedTime}`);
+    if (repair) state.elapsedTime = 0;
+  }
+  if (state.level.requiresReceptor && state.laserDisrupted && state.receptorPowered) {
+    issues.push("Receptor cannot be powered while laser is disrupted");
+    if (repair) {
+      state.receptorPowered = false;
+      needsBeamRecalc = true;
+    }
+  }
+
+  if (repair && needsBeamRecalc) {
+    calculatePeriscopeBeams();
+  }
+
+  return { valid: issues.length === 0, issues };
+}
+
 function getReceptorGuidance() {
   if (!state.level || !state.level.requiresReceptor) {
     return { status: "not_required", reason: "Receptor not required in this sector.", unlinkedNodes: [] };
@@ -4051,6 +4116,7 @@ if (typeof module !== "undefined" && module.exports) {
     formatProgressSummary,
     loadLevel,
     movePlayer,
+    validatePuzzleState,
     getReceptorGuidance,
     getLockedExitMessage,
     isTileWalkable,

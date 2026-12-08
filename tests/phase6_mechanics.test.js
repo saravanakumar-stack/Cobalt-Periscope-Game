@@ -160,3 +160,25 @@ test("Task 36: getReceptorGuidance explains broken relays, final aim, disruption
   game.setPrismDirection("P3", 0);
   assert.equal(game.getReceptorGuidance().status, "powered");
 });
+
+test("Task 37: validatePuzzleState detects and optionally repairs inconsistent puzzle states", () => {
+  game.state.screen = "game";
+  game.loadLevel(1);
+  assert.equal(game.validatePuzzleState().valid, true);
+
+  // Inject anomalies
+  game.state.player.x = 0;
+  game.state.player.y = 0; // Wall
+  game.state.periscopes[0].dir = 99;
+  game.state.remainingMoves = -3;
+  game.state.laserDisrupted = true;
+  game.state.receptorPowered = true;
+
+  const check = game.validatePuzzleState(false);
+  assert.equal(check.valid, false);
+  assert.ok(check.issues.length >= 4);
+
+  // Repair restores valid state
+  game.validatePuzzleState(true);
+  assert.equal(game.validatePuzzleState(false).valid, true);
+});
