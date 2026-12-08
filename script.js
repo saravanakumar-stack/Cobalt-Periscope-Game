@@ -399,8 +399,12 @@ const AudioEngine = {
     this.playTone(isCCW ? 760 + stepShift : 880 + stepShift, isCCW ? 640 + stepShift : 1100 + stepShift, 0.075, "sine", 0.065, 0.025);
   },
 
-  linkBeam() {
-    this.playTone(523.25, 783.99, 0.14, "sine", 0.09);
+  linkBeam(linkedCount = 1) {
+    this.lastCue = "linkBeam";
+    const depth = Math.max(1, Math.min(4, Number(linkedCount) || 1));
+    const baseFreq = 440 + (depth - 1) * 90;
+    this.playTone(baseFreq, baseFreq * 1.5, 0.14, "sine", 0.085);
+    this.playTone(baseFreq * 2, baseFreq * 2.25, 0.12, "triangle", 0.045, 0.03);
   },
 
   step() {
@@ -2767,7 +2771,7 @@ function applyPrismOrientation(node, nextDir, trailSign = 1) {
     saveCheckpoint("Exit Receptor Energized");
     showToast("EXIT RECEPTOR [R] ENERGIZED — EXIT UNLOCKED!", "info", 2.5);
   } else if (newLinkedCount > prevLinkedCount) {
-    AudioEngine.linkBeam();
+    AudioEngine.linkBeam(newLinkedCount);
     triggerVisualCue("linkBeam", {
       label: "Relay Linked",
       x: node.x + 0.5,

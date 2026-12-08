@@ -106,3 +106,30 @@ test("Task 99: AudioEngine.rotatePrism distinguishes CW vs CCW pitch sweeps clea
     game.state.progress.volume = prevVol;
   }
 });
+
+test("Task 100: AudioEngine.linkBeam scales harmonic pitch by relay chain depth", () => {
+  const prevWin = globalThis.window;
+  const prevSound = game.state.progress.soundOn;
+  const prevVol = game.state.progress.volume;
+  const harness = createMockAudioHarness();
+  globalThis.window = { AudioContext: harness.MockAudioContext };
+
+  try {
+    game.AudioEngine.ctx = null;
+    game.AudioEngine.resetAvailability();
+    game.state.progress.soundOn = true;
+    game.state.progress.volume = 0.8;
+
+    game.AudioEngine.linkBeam(1);
+    const f1 = harness.createdOscillators[0].ramps[0].v;
+    game.AudioEngine.linkBeam(3);
+    const f3 = harness.createdOscillators[2].ramps[0].v;
+    assert.equal(game.AudioEngine.lastCue, "linkBeam");
+    assert.ok(f3 > f1);
+  } finally {
+    game.AudioEngine.ctx = null;
+    globalThis.window = prevWin;
+    game.state.progress.soundOn = prevSound;
+    game.state.progress.volume = prevVol;
+  }
+});
