@@ -70,3 +70,20 @@ test("Task 31: findBeamIntersections detects perpendicular crossing beams and ig
   assert.deepEqual(pts[0], { x: 4.5, y: 3.5 });
   assert.deepEqual(pts[1], { x: 4.5, y: 2.5 });
 });
+
+test("Task 32: Beam segments distinguish base, relay-linked, and receptor-powered states", () => {
+  game.state.screen = "game";
+  game.loadLevel(1); // Level 2 has P1->P2->P3->R
+  // Initially P1 points DOWN into wall -> powerLevel 1, powered false
+  assert.equal(game.state.beamSegments[0].powered, false);
+  assert.equal(game.state.beamSegments[0].powerLevel, 1);
+
+  // Align P1 RIGHT -> hits '\' -> P2 -> RIGHT -> P3 -> UP -> R
+  game.setPrismDirection("P1", 1);
+  game.setPrismDirection("P2", 1);
+  game.setPrismDirection("P3", 0);
+  const p3Seg = game.state.beamSegments.find((s) => s.sourceId === "P3");
+  assert.ok(p3Seg);
+  assert.equal(p3Seg.powered, true);
+  assert.equal(p3Seg.powerLevel, 3);
+});

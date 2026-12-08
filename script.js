@@ -2102,8 +2102,11 @@ function traceRayFromGrid(startX, startY, dirIndex, callbacks = {}) {
 }
 
 function traceBeamFromNode(sourceNode, queue, emittedNodes) {
+  let poweredReceptor = false;
+  let linkedTarget = false;
   const { segments, reflections } = traceRayFromGrid(sourceNode.x, sourceNode.y, sourceNode.dir, {
     onHitNode(hitNode) {
+      linkedTarget = true;
       if (!state.laserDisrupted) {
         hitNode.linked = true;
       }
@@ -2113,6 +2116,7 @@ function traceBeamFromNode(sourceNode, queue, emittedNodes) {
       }
     },
     onReceptor() {
+      poweredReceptor = true;
       state.receptorAligned = true;
       if (!state.laserDisrupted) {
         state.receptorPowered = true;
@@ -2123,6 +2127,13 @@ function traceBeamFromNode(sourceNode, queue, emittedNodes) {
         state.illuminatedTiles.add(`${nx},${ny}`);
       }
     }
+  });
+
+  const powerLevel = poweredReceptor ? 3 : linkedTarget || !sourceNode.emitter ? 2 : 1;
+  segments.forEach((seg) => {
+    seg.sourceId = sourceNode.id;
+    seg.powered = !state.laserDisrupted && powerLevel >= 2;
+    seg.powerLevel = state.laserDisrupted ? 0 : powerLevel;
   });
 
   state.beamSegments.push(...segments);
@@ -3432,20 +3443,31 @@ function renderBeams(ctx, ts) {
       return;
     }
 
-    // 1. Wide Cobalt Atmospheric Bloom
-    ctx.shadowColor = "#00c8ff";
-    ctx.shadowBlur = 16;
-    ctx.strokeStyle = `rgba(29, 122, 252, ${0.42 * flicker})`;
-    ctx.lineWidth = Math.max(7, ts * 0.28);
+    const powerLevel = seg.powerLevel || 1;
+    const isPowered = Boolean(seg.powered);
+
+    // 1. Wide Cobalt / Powered Emerald-Cyan Atmospheric Bloom
+    ctx.shadowColor = powerLevel >= 3 ? "#10e8a4" : "#00c8ff";
+    ctx.shadowBlur = isPowered ? 20 : 14;
+    ctx.strokeStyle = powerLevel >= 3
+      ? `rgba(16, 232, 164, ${0.46 * flicker})`
+      : isPowered
+        ? `rgba(0, 195, 255, ${0.46 * flicker})`
+        : `rgba(29, 122, 252, ${0.34 * flicker})`;
+    ctx.lineWidth = Math.max(7, ts * (isPowered ? 0.32 : 0.25));
     ctx.beginPath();
     ctx.moveTo(x1, y1);
     ctx.lineTo(x2, y2);
     ctx.stroke();
 
     // 2. Electric Cobalt-Cyan Plasma Sheath
-    ctx.shadowBlur = 8;
-    ctx.strokeStyle = "rgba(0, 212, 255, 0.75)";
-    ctx.lineWidth = Math.max(3.2, ts * 0.12);
+    ctx.shadowBlur = isPowered ? 10 : 6;
+    ctx.strokeStyle = powerLevel >= 3
+      ? "rgba(94, 255, 214, 0.85)"
+      : isPowered
+        ? "rgba(0, 228, 255, 0.82)"
+        : "rgba(56, 189, 248, 0.64)";
+    ctx.lineWidth = Math.max(3.2, ts * (isPowered ? 0.14 : 0.105));
     ctx.beginPath();
     ctx.moveTo(x1, y1);
     ctx.lineTo(x2, y2);
@@ -3454,7 +3476,7 @@ function renderBeams(ctx, ts) {
     // 3. Razor-Sharp Silver-White Laser Core
     ctx.shadowBlur = 0;
     ctx.strokeStyle = "#f0fbff";
-    ctx.lineWidth = Math.max(1.5, ts * 0.048);
+    ctx.lineWidth = Math.max(1.5, ts * (isPowered ? 0.056 : 0.044));
     ctx.beginPath();
     ctx.moveTo(x1, y1);
     ctx.lineTo(x2, y2);
@@ -3463,14 +3485,15 @@ function renderBeams(ctx, ts) {
     // 4. Traveling High-Energy Photons along beam vector
     const segLen = Math.hypot(x2 - x1, y2 - y1);
     if (segLen > 1) {
-      const spacing = ts * 1.25;
-      const offset = (state.time * ts * 4.4) % spacing;
+      const spacing = ts * (isPowered ? 1.0 : 1.35);
+      const speedMul = isPowered ? 5.8 : 3.8;
+      const offset = (state.time * ts * speedMul) % spacing;
       const ux = (x2 - x1) / segLen;
       const uy = (y2 - y1) / segLen;
-      ctx.fillStyle = "#ffffff";
+      ctx.fillStyle = powerLevel >= 3 ? "#ccffef" : "#ffffff";
       for (let d = offset; d < segLen; d += spacing) {
         ctx.beginPath();
-        ctx.arc(x1 + ux * d, y1 + uy * d, Math.max(2, ts * 0.055), 0, Math.PI * 2);
+        ctx.arc(x1 + ux * d, y1 + uy * d, Math.max(2, ts * (isPowered ? 0.064 : 0.05)), 0, Math.PI * 2);
         ctx.fill();
       }
     }
