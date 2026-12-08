@@ -52,3 +52,14 @@ test("Task 60: Environmental particles toggle persists and respects reducedMotio
   assert.equal(game.areEnvironmentalParticlesEnabled(), false);
   game.state.progress.particlesOn = true;
 });
+
+test("Task 61: renderPeriscopeNode renders emitter, linked, and unlinked prism glow layers safely", () => {
+  const ctx = createMockCtx();
+  game.state.screen = "game";
+  game.loadLevel(0);
+  game.state.periscopes.forEach((node) => {
+    game.renderPeriscopeNode(ctx, node, 48);
+  });
+  assert.ok(ctx.calls.includes("fill"));
+  assert.ok(ctx.calls.includes("stroke"));
+});

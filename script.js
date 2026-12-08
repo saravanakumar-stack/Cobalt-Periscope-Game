@@ -4374,6 +4374,18 @@ function renderPeriscopeNode(ctx, node, ts) {
 
   ctx.save();
 
+  // Ambient radial optical halo for emitter & linked prism nodes
+  if (node.linked || node.emitter) {
+    const glowPulse = isReducedMotionActive() ? 1 : 0.86 + Math.sin(state.time * 4.2 + node.x) * 0.14;
+    const haloGrad = ctx.createRadialGradient(cx, cy, r * 0.2, cx, cy, r * 1.9 * glowPulse);
+    haloGrad.addColorStop(0, node.emitter ? "rgba(103, 247, 255, 0.34)" : "rgba(0, 216, 255, 0.24)");
+    haloGrad.addColorStop(1, "rgba(0, 216, 255, 0)");
+    ctx.fillStyle = haloGrad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 1.9, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   // Rotational motion blur trail & calibration ring when rotating
   if (Math.abs(node.rotTrail) > 0.02 || (node.rotAnimProgress || 0) > 0.02) {
     const trailAlpha = Math.min(0.85, Math.max(Math.abs(node.rotTrail), node.rotAnimProgress || 0) * 0.85);
@@ -4462,11 +4474,17 @@ function renderPeriscopeNode(ctx, node, ts) {
   ctx.fill();
   ctx.stroke();
 
-  // Optical Focusing Lens Tip
+  // Optical Focusing Lens Tip with specular glint
   ctx.fillStyle = node.linked ? "#e6fbff" : "#cbd5e1";
   ctx.beginPath();
   ctx.arc(0, -r * 0.78, r * 0.16, 0, Math.PI * 2);
   ctx.fill();
+  if (node.linked) {
+    ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+    ctx.beginPath();
+    ctx.arc(-r * 0.04, -r * 0.82, r * 0.06, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 
   // Central Machined ID Cap (P1..P4)
@@ -4884,6 +4902,7 @@ if (typeof module !== "undefined" && module.exports) {
     navigateBackFromMenuScreen,
     showScreen,
     renderBackgroundDepth,
+    renderPeriscopeNode,
     updateHUD
   };
 }
