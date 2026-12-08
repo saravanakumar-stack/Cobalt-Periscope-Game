@@ -156,3 +156,35 @@ test("Task 57: Core Surge warns before disrupting and clears warning upon disrup
   assert.equal(game.state.disruptionWarning, false);
   assert.equal(game.state.laserDisrupted, true);
 });
+
+test("Task 58: Hazard and sentry configurations satisfy fairness invariants across all 3 levels", () => {
+  game.LEVELS.forEach((lvl, idx) => {
+    game.state.screen = "game";
+    game.loadLevel(idx);
+
+    const startTile = game.state.grid[game.state.startPos.y][game.state.startPos.x];
+    const exitTile = game.state.grid[game.state.exitPos.y][game.state.exitPos.x];
+    assert.notEqual(startTile, game.TILE_HAZARD, `Level ${lvl.id} start cannot be hazard`);
+    assert.notEqual(exitTile, game.TILE_HAZARD, `Level ${lvl.id} exit cannot be hazard`);
+
+    // Sentries must never spawn directly on top of or adjacent-killing the player start
+    game.state.sentries.forEach((s) => {
+      const dist = Math.hypot(s.x - game.state.startPos.x, s.y - game.state.startPos.y);
+      assert.ok(dist >= 1.5, `Level ${lvl.id} sentry ${s.id} too close to start (${dist})`);
+    });
+
+    if (lvl.tremorConfig.enabled) {
+      assert.ok(lvl.tremorConfig.warningDuration > 0);
+      assert.ok(lvl.tremorConfig.interval > lvl.tremorConfig.warningDuration);
+      assert.ok(lvl.tremorConfig.shiftCount >= 1 && lvl.tremorConfig.shiftCount <= lvl.periscopes.length);
+    }
+
+    if (lvl.disruptionConfig.enabled) {
+      assert.ok(
+        game.HAZARD_GRACE_DURATION > lvl.disruptionConfig.duration,
+        `Level ${lvl.id} hazard grace (${game.HAZARD_GRACE_DURATION}s) must exceed surge duration (${lvl.disruptionConfig.duration}s)`
+      );
+      assert.ok(lvl.disruptionConfig.interval > lvl.disruptionConfig.duration + (lvl.disruptionConfig.warningDuration || 0));
+    }
+  });
+});
