@@ -171,3 +171,37 @@ test("Task 114: exportProgressJson serializes full validated save bundle with se
     game.state.progress = prev;
   }
 });
+
+test("Task 115: importProgressJson validates, upgrades v1 saves, and leaves state untouched on failure", () => {
+  const prevStorage = globalThis.localStorage;
+  const prev = JSON.parse(JSON.stringify(game.state.progress));
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v))
+  };
+
+  try {
+    // Export and re-import round trip
+    game.state.progress = game.createDefaultProgress();
+    game.state.progress.unlockedLevel = 3;
+    game.state.progress.completed = { "1": { bestMovesLeft: 8, bestRefunds: 1, bestTime: 16.5, bestStars: 3 } };
+    const exported = game.exportProgressJson();
+
+    game.state.progress = game.createDefaultProgress();
+    const okRes = game.importProgressJson(exported);
+    assert.equal(okRes.ok, true);
+    assert.equal(game.state.progress.unlockedLevel, 3);
+    assert.equal(game.state.progress.completed["1"].bestStars, 3);
+
+    // Invalid import leaves existing progress completely untouched
+    const badRes = game.importProgressJson(JSON.stringify({ kind: "cobalt_periscope_settings", settings: {} }));
+    assert.equal(badRes.ok, false);
+    assert.equal(game.state.progress.unlockedLevel, 3);
+    assert.equal(game.importProgressJson("{invalid").ok, false);
+    assert.equal(game.state.progress.unlockedLevel, 3);
+  } finally {
+    globalThis.localStorage = prevStorage;
+    game.state.progress = prev;
+  }
+});

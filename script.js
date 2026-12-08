@@ -968,6 +968,55 @@ function exportProgressJson() {
   );
 }
 
+function importProgressJson(rawText) {
+  if (typeof rawText !== "string" || !rawText.trim()) {
+    return { ok: false, error: "Save JSON cannot be empty." };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch (err) {
+    return { ok: false, error: "Malformed JSON save data." };
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { ok: false, error: "Save payload must be a JSON object." };
+  }
+  if (parsed.kind && parsed.kind !== "cobalt_periscope_save") {
+    return { ok: false, error: `Unsupported bundle type: ${parsed.kind}` };
+  }
+
+  const candidate = parsed.progress && typeof parsed.progress === "object" && !Array.isArray(parsed.progress)
+    ? parsed.progress
+    : parsed;
+
+  if (
+    candidate.unlockedLevel === undefined &&
+    candidate.completed === undefined &&
+    candidate.stats === undefined
+  ) {
+    return { ok: false, error: "Missing campaign progress fields (unlockedLevel / completed / stats)." };
+  }
+
+  const check = validateSaveData(candidate);
+  if (!check.valid || !check.normalized) {
+    return { ok: false, error: check.errors[0] || "Save data failed schema validation." };
+  }
+
+  const { migratedFrom, ...clean } = check.normalized;
+  state.progress = clean;
+  state.checkpoint = null;
+  state.undoStack = [];
+  saveProgress();
+  syncSoundUI();
+  syncSettingsUI();
+  applyAccessibilityPreferences();
+  syncTouchControlsVisibility();
+  renderLevelSelectCards();
+  updateTitleProgressNote();
+  announceStatus("Save data imported successfully.");
+  return { ok: true, progress: state.progress, migratedFrom };
+}
+
 // ----------------------------------------------------------------------------
 // 1. GAME INITIALIZATION
 // ----------------------------------------------------------------------------
@@ -5841,6 +5890,7 @@ if (typeof module !== "undefined" && module.exports) {
     exportSettingsJson,
     importSettingsJson,
     exportProgressJson,
+    importProgressJson,
     HAZARD_GRACE_DURATION,
     DIR_VECTORS,
     TILE_WALL,
