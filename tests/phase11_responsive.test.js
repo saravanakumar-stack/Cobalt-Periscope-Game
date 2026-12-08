@@ -61,3 +61,13 @@ test("Task 86: style.css stacks .setting-row vertically and widens .volume-contr
   assert.match(mobileBlock, /\.setting-row\s*\{[^}]*flex-direction:\s*column/s);
   assert.match(mobileBlock, /\.volume-control\s*\{[^}]*width:\s*100%/s);
 });
+
+test("Task 87: Safe area support sets viewport-fit=cover and env(safe-area-inset-*) padding", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const css = fs.readFileSync(path.join(__dirname, "..", "style.css"), "utf8");
+  assert.match(html, /viewport-fit=cover/);
+  assert.match(css, /env\(safe-area-inset-top/);
+  assert.match(css, /env\(safe-area-inset-bottom/);
+  assert.match(css, /env\(safe-area-inset-left/);
+  assert.match(css, /env\(safe-area-inset-right/);
+});
