@@ -36,3 +36,15 @@ test("Task 83: Orientation handling supports landscape compaction and handleView
   assert.match(css, /@media \(max-height:\s*540px\) and \(orientation:\s*landscape\)/);
   assert.doesNotThrow(() => game.handleViewportResize());
 });
+
+test("Task 84: computeCanvasLayout centers square board without distortion across portrait and landscape", () => {
+  const portrait = game.computeCanvasLayout(360, 420, 18, 12, 2);
+  assert.ok(portrait.tileSize >= 14);
+  assert.ok(portrait.boardOriginX >= 0 && portrait.boardOriginY >= 0);
+  assert.ok(18 * portrait.tileSize <= portrait.width);
+  assert.ok(12 * portrait.tileSize <= portrait.height);
+
+  const landscape = game.computeCanvasLayout(1200, 620, 12, 9, 1.5);
+  assert.ok(landscape.tileSize >= 40);
+  assert.ok(landscape.boardOriginX > 0);
+});

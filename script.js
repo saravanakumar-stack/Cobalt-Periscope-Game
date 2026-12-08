@@ -3722,29 +3722,48 @@ function updateParticles(dt) {
 // ----------------------------------------------------------------------------
 // CANVAS RESIZING & RENDERING
 // ----------------------------------------------------------------------------
+function computeCanvasLayout(stageWidth, stageHeight, cols, rows, dpr = 1) {
+  const safeDpr = Math.max(1, Math.min(2, Number(dpr) || 1));
+  const cssW = Math.max(20, Math.floor(stageWidth));
+  const cssH = Math.max(20, Math.floor(stageHeight));
+  const w = Math.max(1, Math.floor(cssW * safeDpr));
+  const h = Math.max(1, Math.floor(cssH * safeDpr));
+  const padCss = Math.max(6, Math.min(14, Math.floor(Math.min(cssW, cssH) * 0.03)));
+  const padding = padCss * safeDpr;
+  const safeCols = Math.max(1, cols || 1);
+  const safeRows = Math.max(1, rows || 1);
+  const tileW = Math.floor((w - padding * 2) / safeCols);
+  const tileH = Math.floor((h - padding * 2) / safeRows);
+  const tileSize = Math.max(14, Math.min(tileW, tileH));
+  const boardW = safeCols * tileSize;
+  const boardH = safeRows * tileSize;
+  return {
+    cssW,
+    cssH,
+    width: w,
+    height: h,
+    tileSize,
+    boardOriginX: Math.floor((w - boardW) / 2),
+    boardOriginY: Math.floor((h - boardH) / 2)
+  };
+}
+
 function resizeCanvas() {
-  if (!dom.canvasStage || !state.cols || !state.rows) return;
+  if (!dom.canvasStage || !dom.canvas || !state.cols || !state.rows) return;
   const rect = dom.canvasStage.getBoundingClientRect();
   if (rect.width < 20 || rect.height < 20) return;
 
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const w = Math.floor(rect.width * dpr);
-  const h = Math.floor(rect.height * dpr);
+  const layout = computeCanvasLayout(rect.width, rect.height, state.cols, state.rows, dpr);
 
-  dom.canvas.width = w;
-  dom.canvas.height = h;
-  dom.canvas.style.width = `${Math.floor(rect.width)}px`;
-  dom.canvas.style.height = `${Math.floor(rect.height)}px`;
+  dom.canvas.width = layout.width;
+  dom.canvas.height = layout.height;
+  dom.canvas.style.width = `${layout.cssW}px`;
+  dom.canvas.style.height = `${layout.cssH}px`;
 
-  const padding = 14 * dpr;
-  const tileW = Math.floor((w - padding * 2) / state.cols);
-  const tileH = Math.floor((h - padding * 2) / state.rows);
-  state.tileSize = Math.max(18, Math.min(tileW, tileH));
-
-  const boardW = state.cols * state.tileSize;
-  const boardH = state.rows * state.tileSize;
-  state.boardOriginX = Math.floor((w - boardW) / 2);
-  state.boardOriginY = Math.floor((h - boardH) / 2);
+  state.tileSize = layout.tileSize;
+  state.boardOriginX = layout.boardOriginX;
+  state.boardOriginY = layout.boardOriginY;
 }
 
 function renderGame() {
@@ -5276,6 +5295,7 @@ if (typeof module !== "undefined" && module.exports) {
     navigateBackFromMenuScreen,
     showScreen,
     handleViewportResize,
+    computeCanvasLayout,
     renderBackgroundDepth,
     renderTile,
     renderPeriscopeNode,
