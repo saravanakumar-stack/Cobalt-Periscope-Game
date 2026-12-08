@@ -3761,6 +3761,13 @@ function getHazardIndicatorConfig(hazardState, hc = false) {
   };
 }
 
+function getHazardPulse(x, isRecovering = false, time = state.time) {
+  if (isHighContrastActive()) return 0.9;
+  if (isReducedMotionActive()) return 0.72;
+  const freq = isRecovering ? 9.5 : 5.2;
+  return 0.58 + Math.sin(time * freq + x * 0.65) * 0.22;
+}
+
 function renderTile(ctx, x, y, ts) {
   const tile = state.grid[y][x];
   const px = x * ts;
@@ -3901,7 +3908,8 @@ function renderTile(ctx, x, y, ts) {
     } else {
       // Dangerous Unstabilized or Recovering-Grace Hazard Corridor
       const isRecovering = hazardState === "recovering";
-      const pulse = hc ? 0.9 : 0.55 + Math.sin(state.time * (isRecovering ? 12 : 7) + x) * 0.25;
+      const pulse = getHazardPulse(x, isRecovering, state.time);
+      const stripeShift = isReducedMotionActive() ? 0 : ((state.time * (isRecovering ? 0.85 : 0.35)) % 1) * (ts * 0.34);
       ctx.fillStyle = isRecovering
         ? `rgba(255, 107, 53, ${0.3 * pulse})`
         : hc
@@ -3919,7 +3927,7 @@ function renderTile(ctx, x, y, ts) {
           ? "#ffb703"
           : `rgba(255, 70, 95, ${0.58 * pulse})`;
       ctx.lineWidth = Math.max(2, ts * 0.08);
-      for (let i = -ts; i < ts * 2; i += ts * 0.34) {
+      for (let i = -ts + stripeShift; i < ts * 2; i += ts * 0.34) {
         ctx.beginPath();
         ctx.moveTo(px + i, py + ts);
         ctx.lineTo(px + i + ts, py);
@@ -4965,6 +4973,7 @@ if (typeof module !== "undefined" && module.exports) {
     checkCollisions,
     getHazardVisualState,
     getHazardIndicatorConfig,
+    getHazardPulse,
     getHazardGraceRatio,
     getTremorStatusInfo,
     updateMagneticTremors,

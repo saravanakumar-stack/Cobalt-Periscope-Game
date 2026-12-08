@@ -114,3 +114,15 @@ test("Task 64: stepTileTransitions smoothly interpolates tile illumination blend
   assert.equal(game.state.tileTransitions.get("4,2"), 1);
   game.state.progress.reducedMotion = false;
 });
+
+test("Task 65: getHazardPulse stays bounded and stabilizes under reducedMotion and highContrast", () => {
+  game.state.progress.reducedMotion = false;
+  game.state.progress.highContrast = false;
+  for (let t = 0; t < 5; t += 0.25) {
+    const p = game.getHazardPulse(2, true, t);
+    assert.ok(p >= 0.3 && p <= 1.0);
+  }
+  game.state.progress.reducedMotion = true;
+  assert.equal(game.getHazardPulse(2, true, 0), game.getHazardPulse(2, true, 1.3));
+  game.state.progress.reducedMotion = false;
+});
