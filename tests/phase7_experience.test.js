@@ -34,3 +34,23 @@ test("Task 40: Blocked movement triggers blockedBump feedback and cooldown throt
   assert.equal(game.state.blockedBump.dx, -1);
   assert.ok(game.state.bumpToastCooldown > 0);
 });
+
+test("Task 41: stepPlayerAnimations smoothly interpolates movement/visor and snaps under reduced motion", () => {
+  game.state.screen = "game";
+  game.loadLevel(0);
+  game.state.progress.reducedMotion = false;
+  game.state.player.facing = 1;
+  game.state.player.visualFacing = 0;
+
+  game.movePlayer(0, -1); // facing UP (0 -> -PI/2)
+  game.stepPlayerAnimations(0.03);
+  assert.ok(game.state.player.renderY < game.state.startPos.y);
+  assert.ok(game.state.player.renderY > game.state.player.y);
+  assert.ok(game.state.player.visualFacing < 0);
+
+  game.state.progress.reducedMotion = true;
+  game.stepPlayerAnimations(0.016);
+  assert.equal(game.state.player.renderY, game.state.player.y);
+  assert.equal(game.state.player.moveBob, 0);
+  game.state.progress.reducedMotion = false;
+});

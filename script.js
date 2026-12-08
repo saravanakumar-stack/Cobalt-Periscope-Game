@@ -206,7 +206,9 @@ const state = {
     renderX: 1,
     renderY: 1,
     facing: 1,
-    stepGlow: 0
+    visualFacing: 0,
+    stepGlow: 0,
+    moveBob: 0
   },
   stepTrails: [],
   blockedBump: null,
@@ -1568,7 +1570,9 @@ function loadLevel(levelIndex) {
     renderX: state.startPos.x,
     renderY: state.startPos.y,
     facing: 1,
-    stepGlow: 0
+    visualFacing: 0,
+    stepGlow: 0,
+    moveBob: 0
   };
 
   // Initialize Periscopes
@@ -1790,6 +1794,7 @@ function movePlayer(dx, dy) {
   state.player.x = targetX;
   state.player.y = targetY;
   state.player.stepGlow = 1;
+  state.player.moveBob = 1;
   state.stepTrails.push({ x: prevX, y: prevY, life: 0.55, maxLife: 0.55 });
   if (state.stepTrails.length > 4) state.stepTrails.shift();
   if (!isReducedMotionActive()) {
@@ -2819,12 +2824,25 @@ function stepPrismAnimations(dt) {
   });
 }
 
-function updateGame(dt) {
-  // Smooth player interpolation (instant snap under Reduced Motion)
-  const lerpRate = isReducedMotionActive() ? 1 : Math.min(1, dt * 18);
+function stepPlayerAnimations(dt) {
+  const safeDt = Math.max(0, Number(dt) || 0);
+  const reduced = isReducedMotionActive();
+  const lerpRate = reduced ? 1 : Math.min(1, safeDt * 18);
+
   state.player.renderX += (state.player.x - state.player.renderX) * lerpRate;
   state.player.renderY += (state.player.y - state.player.renderY) * lerpRate;
-  state.player.stepGlow = Math.max(0, state.player.stepGlow - dt * 3);
+  state.player.stepGlow = reduced ? 0 : Math.max(0, state.player.stepGlow - safeDt * 3);
+  state.player.moveBob = reduced ? 0 : Math.max(0, (state.player.moveBob || 0) - safeDt * 5.5);
+
+  const targetVisorAngle = state.player.facing * (Math.PI / 2) - Math.PI / 2;
+  let angleDiff = targetVisorAngle - (state.player.visualFacing || 0);
+  while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+  while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+  state.player.visualFacing = (state.player.visualFacing || 0) + angleDiff * (reduced ? 1 : Math.min(1, safeDt * 22));
+}
+
+function updateGame(dt) {
+  stepPlayerAnimations(dt);
 
   for (let i = state.stepTrails.length - 1; i >= 0; i--) {
     state.stepTrails[i].life -= dt;
@@ -4032,8 +4050,11 @@ function renderPlayer(ctx, ts) {
     ctx.restore();
   }
 
+  const strideLift = !isReducedMotionActive() && (state.player.moveBob || 0) > 0
+    ? Math.sin(state.player.moveBob * Math.PI) * ts * 0.06
+    : 0;
   const cx = (state.player.renderX + 0.5) * ts;
-  const cy = (state.player.renderY + 0.5) * ts;
+  const cy = (state.player.renderY + 0.5) * ts - strideLift;
   const r = ts * 0.33;
 
   ctx.save();
@@ -4070,7 +4091,9 @@ function renderPlayer(ctx, ts) {
   ctx.stroke();
 
   // Facing Cobalt Visor
-  const angle = state.player.facing * (Math.PI / 2) - Math.PI / 2;
+  const angle = typeof state.player.visualFacing === "number"
+    ? state.player.visualFacing
+    : state.player.facing * (Math.PI / 2) - Math.PI / 2;
   const vx = cx + Math.cos(angle) * r * 0.42;
   const vy = cy + Math.sin(angle) * r * 0.42;
   ctx.fillStyle = "#e0fbff";
@@ -4197,6 +4220,7 @@ if (typeof module !== "undefined" && module.exports) {
     setPrismDirection,
     rotatePrism,
     stepPrismAnimations,
+    stepPlayerAnimations,
     calculatePeriscopeBeams,
     findBeamIntersections,
     traceBeamFromNode,
