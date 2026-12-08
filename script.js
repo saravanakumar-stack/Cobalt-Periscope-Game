@@ -2048,36 +2048,62 @@ function pushUndoSnapshot(kind = "action") {
   return true;
 }
 
+function validateUndoSnapshot(snap) {
+  if (!snap || typeof snap !== "object" || !state.level) return false;
+  if (snap.levelId !== state.level.id) return false;
+  if (!isTileWalkable(snap.playerX, snap.playerY)) return false;
+  if (!Number.isInteger(snap.remainingMoves) || snap.remainingMoves < 0) return false;
+  if (!Number.isInteger(snap.movesTaken) || snap.movesTaken < 0) return false;
+  if (snap.tremorCount !== state.tremorCount) return false;
+  if (!Array.isArray(snap.periscopeDirs) || snap.periscopeDirs.length !== state.periscopes.length) {
+    return false;
+  }
+  for (const saved of snap.periscopeDirs) {
+    if (![0, 1, 2, 3].includes(saved.dir)) return false;
+    if (!state.periscopes.some((p) => p.id === saved.id)) return false;
+  }
+  return true;
+}
+
 function undoLastAction() {
   if (state.screen !== "game" || state.paused || state.ended) return false;
   if (!state.level || state.undoStack.length === 0) return false;
 
-  const snap = state.undoStack.pop();
-  if (!snap) return false;
+  while (state.undoStack.length > 0) {
+    const snap = state.undoStack.pop();
+    if (!validateUndoSnapshot(snap)) {
+      continue;
+    }
 
-  state.player.x = snap.playerX;
-  state.player.y = snap.playerY;
-  state.player.facing = snap.facing;
-  state.player.stepGlow = 0.6;
-  state.player.idleTime = 0;
+    state.player.x = snap.playerX;
+    state.player.y = snap.playerY;
+    state.player.facing = snap.facing;
+    state.player.stepGlow = 0.6;
+    state.player.idleTime = 0;
 
-  snap.periscopeDirs.forEach((saved) => {
-    const node = state.periscopes.find((p) => p.id === saved.id);
-    if (node) node.dir = saved.dir;
-  });
+    snap.periscopeDirs.forEach((saved) => {
+      const node = state.periscopes.find((p) => p.id === saved.id);
+      if (node) node.dir = saved.dir;
+    });
 
-  state.remainingMoves = snap.remainingMoves;
-  state.movesTaken = snap.movesTaken;
-  state.refundsEarned = snap.refundsEarned;
-  state.prismRotations = snap.prismRotations;
-  state.consumedMatchTiles = new Set(snap.consumedMatchTiles);
-  state.hazardGraceActive = false;
-  state.hazardGraceTimer = 0;
+    state.remainingMoves = snap.remainingMoves;
+    state.movesTaken = snap.movesTaken;
+    state.refundsEarned = snap.refundsEarned;
+    state.prismRotations = snap.prismRotations;
+    state.consumedMatchTiles = new Set(snap.consumedMatchTiles);
+    state.hazardGraceActive = false;
+    state.hazardGraceTimer = 0;
 
-  calculatePeriscopeBeams();
+    calculatePeriscopeBeams();
+    validatePuzzleState(true);
+    updateHUD();
+    showToast("Undid last action.", "info", 1.3);
+    return true;
+  }
+
   updateHUD();
-  showToast("Undid last action.", "info", 1.3);
-  return true;
+  showToast("No valid undo history available.", "warn", 1.4);
+  return false;
 }
 
 function recoverFromCheckpoint() {
@@ -2665,6 +2691,7 @@ function triggerMagneticTremor() {
   if (!cfg.enabled) return;
 
   state.tremorCount += 1;
+  state.undoStack = [];
   state.tremorFlashTimer = 2.0;
   state.shakeIntensity = state.progress.shakeOn && !isReducedMotionActive() ? 8.5 : 0;
 
@@ -4432,6 +4459,7 @@ if (typeof module !== "undefined" && module.exports) {
     saveCheckpoint,
     recoverFromCheckpoint,
     pushUndoSnapshot,
+    validateUndoSnapshot,
     undoLastAction,
     normalizeDirection,
     setPrismDirection,

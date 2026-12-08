@@ -151,3 +151,20 @@ test("Task 46: undoLastAction reverts player movement, Exact-Match refund, and p
   assert.equal(game.state.periscopes[0].dir, startDir);
   assert.equal(game.undoLastAction(), false);
 });
+
+test("Task 47: validateUndoSnapshot rejects corrupted, cross-level, or pre-tremor undo entries", () => {
+  game.state.screen = "game";
+  game.loadLevel(1); // Level 2
+  game.movePlayer(1, 0);
+  const validSnap = game.state.undoStack[0];
+  assert.equal(game.validateUndoSnapshot(validSnap), true);
+
+  assert.equal(game.validateUndoSnapshot({ ...validSnap, levelId: 99 }), false);
+  assert.equal(game.validateUndoSnapshot({ ...validSnap, playerX: 0, playerY: 0 }), false);
+  assert.equal(game.validateUndoSnapshot({ ...validSnap, remainingMoves: -1 }), false);
+
+  // Triggering a tremor invalidates pre-tremor undo history
+  game.triggerMagneticTremor();
+  assert.equal(game.validateUndoSnapshot(validSnap), false);
+  assert.equal(game.undoLastAction(), false);
+});
