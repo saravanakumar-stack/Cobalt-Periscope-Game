@@ -276,6 +276,7 @@ const state = {
   transitionTimeout: null,
   transitionHideTimeout: null,
   transitionToken: 0,
+  isLoadingLevel: false,
 
   // Progress & preferences
   progress: {
@@ -442,6 +443,7 @@ const AudioEngine = {
 const dom = {};
 
 function cacheDom() {
+  dom.appShell = document.getElementById("app");
   dom.screens = {
     title: document.getElementById("screen-title"),
     levels: document.getElementById("screen-levels"),
@@ -1269,6 +1271,16 @@ function showScreen(name) {
   }
 }
 
+function setLoadingState(active, subtitle = "") {
+  state.isLoadingLevel = Boolean(active);
+  if (dom.appShell && typeof dom.appShell.setAttribute === "function") {
+    dom.appShell.setAttribute("aria-busy", String(state.isLoadingLevel));
+  }
+  if (dom.transitionSub && subtitle) {
+    dom.transitionSub.textContent = subtitle;
+  }
+}
+
 function clearLevelTransition() {
   if (state.transitionTimeout) {
     clearTimeout(state.transitionTimeout);
@@ -1279,6 +1291,7 @@ function clearLevelTransition() {
     state.transitionHideTimeout = null;
   }
   state.transitionToken += 1;
+  setLoadingState(false);
   if (dom.levelTransition) {
     dom.levelTransition.classList.remove("active");
     dom.levelTransition.classList.add("hidden");
@@ -1289,6 +1302,7 @@ function playLevelTransition(levelDef) {
   if (!dom.levelTransition || !levelDef) return;
   clearLevelTransition();
   const token = state.transitionToken;
+  setLoadingState(true);
 
   dom.transitionTitle.textContent = `LEVEL ${levelDef.id}: ${levelDef.name}`;
   dom.transitionSub.textContent =
@@ -1316,6 +1330,7 @@ function playLevelTransition(levelDef) {
       state.transitionHideTimeout = null;
       if (state.transitionToken !== token) return;
       dom.levelTransition.classList.add("hidden");
+      setLoadingState(false);
     }, 260);
   }, 520);
 }
@@ -5192,6 +5207,7 @@ if (typeof module !== "undefined" && module.exports) {
     requestRestartWithConfirmation,
     restartLevel,
     clearLevelTransition,
+    setLoadingState,
     playLevelTransition,
     togglePause,
     autoPauseForBackground,

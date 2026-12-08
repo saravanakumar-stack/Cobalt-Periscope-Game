@@ -117,3 +117,11 @@ test("Task 76: showToast respects notification priority so info does not clobber
   assert.equal(game.showToast("CRITICAL", "danger", 1.5), true);
   assert.equal(game.state.lastNotification.msg, "CRITICAL");
 });
+
+test("Task 77: setLoadingState updates loading flag and clearLevelTransition resets it", () => {
+  game.setLoadingState(true, "CALIBRATING...");
+  assert.equal(game.state.isLoadingLevel, true);
+
+  game.clearLevelTransition();
+  assert.equal(game.state.isLoadingLevel, false);
+});
