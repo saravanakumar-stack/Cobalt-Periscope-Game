@@ -9,6 +9,7 @@
 // CONSTANTS & DIRECTION HELPERS
 // ----------------------------------------------------------------------------
 const STORAGE_KEY = "cobalt_periscope_g0865_save_v1";
+const SAVE_SCHEMA_VERSION = 2;
 const HAZARD_GRACE_DURATION = 2.6;
 const SENTRY_HIT_RADIUS = 0.5;
 
@@ -283,6 +284,7 @@ const state = {
 
   // Progress & preferences
   progress: {
+    version: SAVE_SCHEMA_VERSION,
     unlockedLevel: 1,
     completed: {},
     stats: {
@@ -712,39 +714,61 @@ function applyAccessibilityPreferences() {
   document.body.classList.toggle("high-contrast", isHighContrastActive());
 }
 
+function migrateSaveData(parsed) {
+  const defaultReduced = prefersSystemReducedMotion();
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return null;
+  }
+  const sourceVersion = Math.max(1, Math.floor(Number(parsed.version) || 1));
+  const parsedStats = parsed.stats && typeof parsed.stats === "object" ? parsed.stats : {};
+  const reducedMotion = parsed.reducedMotion !== undefined ? Boolean(parsed.reducedMotion) : defaultReduced;
+  let animationIntensity = ["full", "subtle", "minimal"].includes(parsed.animationIntensity)
+    ? parsed.animationIntensity
+    : (reducedMotion ? "minimal" : "full");
+  if (reducedMotion) {
+    animationIntensity = "minimal";
+  }
+
+  return {
+    version: SAVE_SCHEMA_VERSION,
+    migratedFrom: sourceVersion < SAVE_SCHEMA_VERSION ? sourceVersion : null,
+    unlockedLevel: Math.max(1, Math.min(LEVELS.length, Number(parsed.unlockedLevel) || 1)),
+    completed: parsed.completed && typeof parsed.completed === "object" && !Array.isArray(parsed.completed)
+      ? parsed.completed
+      : {},
+    stats: {
+      totalAttempts: Math.max(0, Math.floor(Number(parsedStats.totalAttempts) || 0)),
+      totalMoves: Math.max(0, Math.floor(Number(parsedStats.totalMoves) || 0)),
+      totalRefunds: Math.max(0, Math.floor(Number(parsedStats.totalRefunds) || 0))
+    },
+    soundOn: parsed.soundOn !== undefined ? Boolean(parsed.soundOn) : true,
+    volume: parsed.volume !== undefined ? clampVolume(parsed.volume) : 0.8,
+    shakeOn: parsed.shakeOn !== undefined ? Boolean(parsed.shakeOn) : true,
+    particlesOn: parsed.particlesOn !== undefined ? Boolean(parsed.particlesOn) : true,
+    reducedMotion: reducedMotion || animationIntensity === "minimal",
+    animationIntensity,
+    highContrast: parsed.highContrast !== undefined ? Boolean(parsed.highContrast) : false,
+    touchMode: ["auto", "on", "off"].includes(parsed.touchMode) ? parsed.touchMode : "auto"
+  };
+}
+
 function loadProgress() {
   const defaultReduced = prefersSystemReducedMotion();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      const parsedStats = parsed.stats && typeof parsed.stats === "object" ? parsed.stats : {};
-      state.progress = {
-        unlockedLevel: Math.max(1, Math.min(LEVELS.length, Number(parsed.unlockedLevel) || 1)),
-        completed: parsed.completed && typeof parsed.completed === "object" ? parsed.completed : {},
-        stats: {
-          totalAttempts: Math.max(0, Math.floor(Number(parsedStats.totalAttempts) || 0)),
-          totalMoves: Math.max(0, Math.floor(Number(parsedStats.totalMoves) || 0)),
-          totalRefunds: Math.max(0, Math.floor(Number(parsedStats.totalRefunds) || 0))
-        },
-        soundOn: parsed.soundOn !== undefined ? Boolean(parsed.soundOn) : true,
-        volume: parsed.volume !== undefined ? clampVolume(parsed.volume) : 0.8,
-        shakeOn: parsed.shakeOn !== undefined ? Boolean(parsed.shakeOn) : true,
-        particlesOn: parsed.particlesOn !== undefined ? Boolean(parsed.particlesOn) : true,
-        reducedMotion: parsed.reducedMotion !== undefined ? Boolean(parsed.reducedMotion) : defaultReduced,
-        animationIntensity: ["full", "subtle", "minimal"].includes(parsed.animationIntensity)
-          ? parsed.animationIntensity
-          : (parsed.reducedMotion || defaultReduced ? "minimal" : "full"),
-        highContrast: parsed.highContrast !== undefined ? Boolean(parsed.highContrast) : false,
-        touchMode: ["auto", "on", "off"].includes(parsed.touchMode) ? parsed.touchMode : "auto"
-      };
-      if (state.progress.reducedMotion) {
-        state.progress.animationIntensity = "minimal";
-      } else if (state.progress.animationIntensity === "minimal") {
-        state.progress.reducedMotion = true;
+      const migrated = migrateSaveData(parsed);
+      if (migrated) {
+        const { migratedFrom, ...clean } = migrated;
+        state.progress = clean;
+        if (migratedFrom) {
+          saveProgress();
+        }
       }
     } else {
       state.progress = {
+        version: SAVE_SCHEMA_VERSION,
         unlockedLevel: 1,
         completed: {},
         stats: {
@@ -5629,6 +5653,8 @@ if (typeof document !== "undefined") {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     STORAGE_KEY,
+    SAVE_SCHEMA_VERSION,
+    migrateSaveData,
     HAZARD_GRACE_DURATION,
     DIR_VECTORS,
     TILE_WALL,
