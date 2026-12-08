@@ -1270,6 +1270,14 @@ kbd {
   gap: 6px;
 }
 
+.prism-touch-header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .prism-touch-label {
   font-size: 0.65rem;
   font-weight: 800;

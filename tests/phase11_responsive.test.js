@@ -17,3 +17,9 @@ test("Task 80: Touch buttons enforce >=44px hit targets and manipulation touch-a
   assert.match(css, /\.prism-touch-btn\s*\{[^}]*min-height:\s*44px/);
   assert.match(css, /touch-action:\s*manipulation/);
 });
+
+test("Task 81: toggleTouchRotateDir switches between CW (+1) and CCW (-1) for touch prism buttons", () => {
+  assert.equal(game.state.touchRotateDir, 1);
+  assert.equal(game.toggleTouchRotateDir(), -1);
+  assert.equal(game.toggleTouchRotateDir(), 1);
+});

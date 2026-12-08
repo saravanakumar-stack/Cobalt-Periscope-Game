@@ -264,6 +264,7 @@ const state = {
   boardOriginX: 0,
   boardOriginY: 0,
   hoverNodeId: null,
+  touchRotateDir: 1,
   ambientParticles: [],
   menuParticles: [],
   fxParticles: [],
@@ -506,6 +507,7 @@ function cacheDom() {
   dom.dpadDown = document.getElementById("dpad-down");
   dom.dpadLeft = document.getElementById("dpad-left");
   dom.dpadRight = document.getElementById("dpad-right");
+  dom.btnTouchDir = document.getElementById("btn-touch-dir");
   dom.prismTouchButtons = document.getElementById("prism-touch-buttons");
 
   // Modals
@@ -1029,6 +1031,13 @@ function bindUIEvents() {
   bindDpad(dom.dpadDown, 0, 1);
   bindDpad(dom.dpadLeft, -1, 0);
   bindDpad(dom.dpadRight, 1, 0);
+
+  if (dom.btnTouchDir) {
+    dom.btnTouchDir.addEventListener("click", () => {
+      AudioEngine.click();
+      toggleTouchRotateDir();
+    });
+  }
 }
 
 function isModalOpen(modalEl) {
@@ -1946,10 +1955,20 @@ function initAmbientParticles() {
   }
 }
 
-function bindPrismControlButton(btn, nodeId) {
+function toggleTouchRotateDir() {
+  state.touchRotateDir = state.touchRotateDir === -1 ? 1 : -1;
+  if (dom.btnTouchDir) {
+    const isCcw = state.touchRotateDir === -1;
+    dom.btnTouchDir.textContent = isCcw ? "DIR: CCW ↺" : "DIR: CW ↻";
+    dom.btnTouchDir.setAttribute("aria-pressed", String(isCcw));
+  }
+  return state.touchRotateDir;
+}
+
+function bindPrismControlButton(btn, nodeId, useTouchDir = false) {
   btn.addEventListener("click", () => {
     if (!state.paused && !state.ended) {
-      rotatePrism(nodeId, 1);
+      rotatePrism(nodeId, useTouchDir ? state.touchRotateDir : 1);
     }
   });
   btn.addEventListener("contextmenu", (e) => {
@@ -1990,10 +2009,10 @@ function buildTouchPrismButtons() {
     btn.type = "button";
     btn.className = "prism-touch-btn";
     btn.dataset.nodeId = node.id;
-    btn.title = `Rotate ${node.id} (Tap CW / Right-click CCW)`;
+    btn.title = `Rotate ${node.id} (Tap to rotate / Right-click CCW)`;
     btn.textContent = `${node.id} ${DIR_VECTORS[node.dir].arrow}`;
     btn.setAttribute("aria-label", `Rotate ${node.id}, currently pointing ${DIR_VECTORS[node.dir].name}`);
-    bindPrismControlButton(btn, node.id);
+    bindPrismControlButton(btn, node.id, true);
     dom.prismTouchButtons.appendChild(btn);
   });
 }
@@ -5226,6 +5245,7 @@ if (typeof module !== "undefined" && module.exports) {
     setLoadingState,
     playLevelTransition,
     togglePause,
+    toggleTouchRotateDir,
     autoPauseForBackground,
     handleVisibilityChange,
     handleWindowBlur,
