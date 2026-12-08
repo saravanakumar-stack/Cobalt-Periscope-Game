@@ -54,3 +54,15 @@ test("Task 41: stepPlayerAnimations smoothly interpolates movement/visor and sna
   assert.equal(game.state.player.moveBob, 0);
   game.state.progress.reducedMotion = false;
 });
+
+test("Task 42: Player idleTime accumulates while stationary and resets on movePlayer", () => {
+  game.state.screen = "game";
+  game.loadLevel(0);
+  assert.equal(game.state.player.idleTime, 0);
+
+  game.stepPlayerAnimations(0.75);
+  assert.ok(game.state.player.idleTime >= 0.75);
+
+  game.movePlayer(1, 0);
+  assert.equal(game.state.player.idleTime, 0);
+});

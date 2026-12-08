@@ -208,7 +208,8 @@ const state = {
     facing: 1,
     visualFacing: 0,
     stepGlow: 0,
-    moveBob: 0
+    moveBob: 0,
+    idleTime: 0
   },
   stepTrails: [],
   blockedBump: null,
@@ -1572,7 +1573,8 @@ function loadLevel(levelIndex) {
     facing: 1,
     visualFacing: 0,
     stepGlow: 0,
-    moveBob: 0
+    moveBob: 0,
+    idleTime: 0
   };
 
   // Initialize Periscopes
@@ -1795,6 +1797,7 @@ function movePlayer(dx, dy) {
   state.player.y = targetY;
   state.player.stepGlow = 1;
   state.player.moveBob = 1;
+  state.player.idleTime = 0;
   state.stepTrails.push({ x: prevX, y: prevY, life: 0.55, maxLife: 0.55 });
   if (state.stepTrails.length > 4) state.stepTrails.shift();
   if (!isReducedMotionActive()) {
@@ -2833,6 +2836,7 @@ function stepPlayerAnimations(dt) {
   state.player.renderY += (state.player.y - state.player.renderY) * lerpRate;
   state.player.stepGlow = reduced ? 0 : Math.max(0, state.player.stepGlow - safeDt * 3);
   state.player.moveBob = reduced ? 0 : Math.max(0, (state.player.moveBob || 0) - safeDt * 5.5);
+  state.player.idleTime = (state.player.moveBob || 0) > 0.01 ? 0 : (state.player.idleTime || 0) + safeDt;
 
   const targetVisorAngle = state.player.facing * (Math.PI / 2) - Math.PI / 2;
   let angleDiff = targetVisorAngle - (state.player.visualFacing || 0);
@@ -4059,12 +4063,16 @@ function renderPlayer(ctx, ts) {
 
   ctx.save();
 
-  const aura = ctx.createRadialGradient(cx, cy, 2, cx, cy, r * 2.1);
+  const idleActive = !isReducedMotionActive() && (state.player.idleTime || 0) > 0.5;
+  const idleWave = idleActive ? Math.sin((state.player.idleTime || 0) * 2.5) : 0;
+  const auraRadius = r * (2.1 + idleWave * 0.14);
+
+  const aura = ctx.createRadialGradient(cx, cy, 2, cx, cy, auraRadius);
   aura.addColorStop(0, "rgba(0, 212, 255, 0.48)");
   aura.addColorStop(1, "rgba(0, 140, 255, 0)");
   ctx.fillStyle = aura;
   ctx.beginPath();
-  ctx.arc(cx, cy, r * 2.1, 0, Math.PI * 2);
+  ctx.arc(cx, cy, auraRadius, 0, Math.PI * 2);
   ctx.fill();
 
   if (state.player.stepGlow > 0) {
