@@ -4020,23 +4020,53 @@ function renderTile(ctx, x, y, ts) {
     const cx = px + ts * 0.5;
     const cy = py + ts * 0.5;
     const on = state.receptorPowered && !state.laserDisrupted;
+    const reduced = isReducedMotionActive();
 
     ctx.fillStyle = "#0c1d3d";
     ctx.fillRect(px + 2, py + 2, ts - 4, ts - 4);
 
     ctx.save();
+    const glowR = ts * (on ? 0.58 : 0.44);
+    const halo = ctx.createRadialGradient(cx, cy, ts * 0.06, cx, cy, glowR);
+    if (on) {
+      halo.addColorStop(0, "rgba(16, 232, 164, 0.55)");
+      halo.addColorStop(0.6, "rgba(0, 208, 255, 0.22)");
+      halo.addColorStop(1, "rgba(16, 232, 164, 0)");
+    } else {
+      halo.addColorStop(0, "rgba(255, 176, 32, 0.28)");
+      halo.addColorStop(1, "rgba(255, 176, 32, 0)");
+    }
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Outer orbital target ring
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (!reduced) {
+      ctx.rotate(state.time * (on ? 1.8 : -0.7));
+    }
+    ctx.strokeStyle = on ? "rgba(94, 255, 214, 0.72)" : "rgba(255, 176, 32, 0.48)";
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([ts * 0.12, ts * 0.1]);
+    ctx.beginPath();
+    ctx.arc(0, 0, ts * 0.42, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
     ctx.strokeStyle = on ? "#10e8a4" : "#ffb020";
-    ctx.fillStyle = on ? "rgba(16, 232, 164, 0.28)" : "rgba(255, 176, 32, 0.16)";
+    ctx.fillStyle = on ? "rgba(16, 232, 164, 0.3)" : "rgba(255, 176, 32, 0.16)";
     ctx.shadowColor = on ? "#10e8a4" : "#ffb020";
     ctx.shadowBlur = on ? 16 : 6;
     ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.arc(cx, cy, ts * 0.34, 0, Math.PI * 2);
+    ctx.arc(cx, cy, ts * 0.32, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = on ? "#ccffef" : "#ffd37a";
-    ctx.font = `900 ${Math.max(10, Math.floor(ts * 0.32))}px ${getMonoFont()}`;
+    ctx.font = `900 ${Math.max(10, Math.floor(ts * 0.3))}px ${getMonoFont()}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("R", cx, cy);
@@ -4925,6 +4955,7 @@ if (typeof module !== "undefined" && module.exports) {
     navigateBackFromMenuScreen,
     showScreen,
     renderBackgroundDepth,
+    renderTile,
     renderPeriscopeNode,
     emitBeamPathParticles,
     updateHUD

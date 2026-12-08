@@ -81,3 +81,19 @@ test("Task 62: emitBeamPathParticles emits bounded ionized particles along activ
   assert.equal(game.emitBeamPathParticles(1.1), 0);
   game.state.laserDisrupted = false;
 });
+
+test("Task 63: renderTile draws active and inactive receptor glow rings safely", () => {
+  const ctx = createMockCtx();
+  game.state.screen = "game";
+  game.loadLevel(1); // Level 2 has Receptor [R] at (12,3)
+  const rPos = game.state.receptorPos;
+  assert.ok(rPos);
+
+  game.renderTile(ctx, rPos.x, rPos.y, 48); // Inactive
+  game.setPrismDirection("P1", 1);
+  game.setPrismDirection("P2", 1);
+  game.setPrismDirection("P3", 0);
+  game.renderTile(ctx, rPos.x, rPos.y, 48); // Active
+  assert.ok(ctx.calls.includes("fill"));
+  assert.ok(ctx.calls.includes("stroke"));
+});
