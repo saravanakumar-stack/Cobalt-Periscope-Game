@@ -216,6 +216,7 @@ const state = {
   bumpToastCooldown: 0,
   damageFlash: 0,
   checkpoint: null,
+  checkpointShieldTimer: 0,
 
   periscopes: [],
   beamSegments: [],
@@ -520,6 +521,7 @@ function cacheDom() {
   dom.modalGameOver = document.getElementById("modal-gameover");
   dom.gameoverReason = document.getElementById("gameover-reason");
   dom.gameoverStats = document.getElementById("gameover-stats");
+  dom.btnGameOverCheckpoint = document.getElementById("btn-gameover-checkpoint");
   dom.btnGameOverRestart = document.getElementById("btn-gameover-restart");
   dom.btnGameOverMenu = document.getElementById("btn-gameover-menu");
 
@@ -853,6 +855,13 @@ function bindUIEvents() {
   });
 
   // Game Over Modal
+  if (dom.btnGameOverCheckpoint) {
+    dom.btnGameOverCheckpoint.addEventListener("click", () => {
+      AudioEngine.click();
+      recoverFromCheckpoint();
+    });
+  }
+
   dom.btnGameOverRestart.addEventListener("click", () => {
     AudioEngine.click();
     dom.modalGameOver.classList.add("hidden");
@@ -1654,6 +1663,7 @@ function loadLevel(levelIndex) {
   state.bumpToastCooldown = 0;
   state.damageFlash = 0;
   state.checkpoint = null;
+  state.checkpointShieldTimer = 0;
   state.hoverNodeId = null;
   state.toastTimer = 0;
   if (dom.canvasToast) {
@@ -2000,6 +2010,64 @@ function saveCheckpoint(reason = "Safe Pad") {
       forward: s.forward
     }))
   };
+  return true;
+}
+
+function recoverFromCheckpoint() {
+  const cp = state.checkpoint;
+  if (!cp || !state.level || cp.levelId !== state.level.id) return false;
+  if (!isTileWalkable(cp.playerX, cp.playerY)) return false;
+
+  state.ended = false;
+  state.paused = false;
+  state.player.x = cp.playerX;
+  state.player.y = cp.playerY;
+  state.player.renderX = cp.playerX;
+  state.player.renderY = cp.playerY;
+  state.player.facing = cp.facing;
+  state.player.visualFacing = cp.facing * (Math.PI / 2) - Math.PI / 2;
+  state.player.stepGlow = 1;
+  state.player.moveBob = 0;
+
+  cp.periscopeDirs.forEach((saved) => {
+    const node = state.periscopes.find((p) => p.id === saved.id);
+    if (node && [0, 1, 2, 3].includes(saved.dir)) {
+      node.dir = saved.dir;
+      node.visualAngle = saved.dir * (Math.PI / 2);
+    }
+  });
+
+  if (Array.isArray(cp.sentries)) {
+    cp.sentries.forEach((saved) => {
+      const s = state.sentries.find((item) => item.id === saved.id);
+      if (s) {
+        s.x = saved.x;
+        s.y = saved.y;
+        s.waypointIndex = saved.waypointIndex;
+        s.forward = saved.forward;
+        s.trail = [];
+      }
+    });
+  }
+
+  state.remainingMoves = Math.max(1, cp.remainingMoves);
+  state.movesTaken = cp.movesTaken;
+  state.refundsEarned = cp.refundsEarned;
+  state.prismRotations = cp.prismRotations;
+  state.elapsedTime = cp.elapsedTime;
+  state.consumedMatchTiles = new Set(cp.consumedMatchTiles);
+  state.hazardGraceActive = false;
+  state.hazardGraceTimer = 0;
+  state.damageFlash = 0;
+  state.laserDisrupted = false;
+  state.disruptionRemaining = 0;
+  state.checkpointShieldTimer = 1.2;
+
+  hideAllGameplayModals();
+  calculatePeriscopeBeams();
+  validatePuzzleState(true);
+  updateHUD();
+  showToast(`Checkpoint restored (${cp.reason})!`, "info", 2.0);
   return true;
 }
 
@@ -2442,13 +2510,18 @@ function updateEnemyPatrols(dt) {
 // 8. COLLISION DETECTION
 // ----------------------------------------------------------------------------
 function checkCollisions(dt) {
-  for (const sentry of state.sentries) {
-    const dist = Math.hypot(state.player.renderX - sentry.x, state.player.renderY - sentry.y);
-    if (dist < 0.5) {
-      AudioEngine.lose();
-      spawnBurst(state.player.renderX + 0.5, state.player.renderY + 0.5, "#ff3b5c", 30, 4.5);
-      triggerGameOver("Intercepted by a patrolling Cobalt Mine Sentry!");
-      return;
+  if (state.checkpointShieldTimer > 0) {
+    state.checkpointShieldTimer = Math.max(0, state.checkpointShieldTimer - dt);
+  }
+  if (state.checkpointShieldTimer <= 0) {
+    for (const sentry of state.sentries) {
+      const dist = Math.hypot(state.player.renderX - sentry.x, state.player.renderY - sentry.y);
+      if (dist < 0.5) {
+        AudioEngine.lose();
+        spawnBurst(state.player.renderX + 0.5, state.player.renderY + 0.5, "#ff3b5c", 30, 4.5);
+        triggerGameOver("Intercepted by a patrolling Cobalt Mine Sentry!");
+        return;
+      }
     }
   }
 
@@ -2673,6 +2746,10 @@ function triggerGameOver(reason) {
     <div class="stat-cell"><span class="k">POSITION</span><span class="v">(${state.player.x}, ${state.player.y})</span></div>
     <div class="stat-cell"><span class="k">TIME ELAPSED</span><span class="v">${formatElapsedTime(state.elapsedTime)}</span></div>
   `;
+  if (dom.btnGameOverCheckpoint) {
+    const hasCp = Boolean(state.checkpoint && state.level && state.checkpoint.levelId === state.level.id);
+    dom.btnGameOverCheckpoint.classList.toggle("hidden", !hasCp);
+  }
   openModal(dom.modalGameOver);
 }
 
@@ -4281,6 +4358,7 @@ if (typeof module !== "undefined" && module.exports) {
     isTileWalkable,
     manageMoveBudget,
     saveCheckpoint,
+    recoverFromCheckpoint,
     normalizeDirection,
     setPrismDirection,
     rotatePrism,

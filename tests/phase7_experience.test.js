@@ -101,3 +101,30 @@ test("Task 44: saveCheckpoint captures safe snapshots on Exact-Match refund and 
   game.setPrismDirection("P1", 2);
   assert.equal(game.saveCheckpoint("Unsafe"), false);
 });
+
+test("Task 45: recoverFromCheckpoint restores valid gameplay state after failure", () => {
+  game.state.screen = "game";
+  game.loadLevel(0);
+  assert.equal(game.recoverFromCheckpoint(), false);
+
+  // Reach Exact-Match pad (3,2) in Level 1
+  game.setPrismDirection("P1", 1);
+  game.movePlayer(1, 0);
+  game.movePlayer(0, -1);
+  game.movePlayer(0, -1);
+  game.movePlayer(1, 0);
+  const savedMoves = game.state.remainingMoves;
+
+  // Step off and fail on unlit hazard
+  game.setPrismDirection("P1", 2);
+  game.movePlayer(1, 0); // (4,2) unlit H -> Game Over
+  assert.equal(game.state.ended, true);
+
+  assert.equal(game.recoverFromCheckpoint(), true);
+  assert.equal(game.state.ended, false);
+  assert.equal(game.state.player.x, 3);
+  assert.equal(game.state.player.y, 2);
+  assert.equal(game.state.periscopes[0].dir, 1);
+  assert.equal(game.state.remainingMoves, savedMoves);
+  assert.ok(game.state.checkpointShieldTimer > 0);
+});
