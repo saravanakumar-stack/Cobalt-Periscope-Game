@@ -83,3 +83,33 @@ test("Task 111: Corrupted save JSON or invalid structures quarantine backup and 
     globalThis.localStorage = prevStorage;
   }
 });
+
+test("Task 112: resetAllProgress clears campaign progress/checkpoints, exits locked sector, and preserves prefs", () => {
+  const prevStorage = globalThis.localStorage;
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v))
+  };
+
+  try {
+    game.state.progress.unlockedLevel = 3;
+    game.state.progress.completed = { "1": { bestMovesLeft: 5, bestRefunds: 1, bestTime: 22, bestStars: 3 } };
+    game.state.progress.highContrast = true;
+    game.state.progress.volume = 0.45;
+    game.state.checkpoint = { levelId: 3 };
+    game.loadLevel(2);
+    game.state.screen = "game";
+
+    game.resetAllProgress();
+    assert.equal(game.state.progress.version, game.SAVE_SCHEMA_VERSION);
+    assert.equal(game.state.progress.unlockedLevel, 1);
+    assert.deepEqual(game.state.progress.completed, {});
+    assert.equal(game.state.checkpoint, null);
+    assert.equal(game.state.level.id, 1);
+    assert.equal(game.state.progress.highContrast, true);
+    assert.equal(game.state.progress.volume, 0.45);
+  } finally {
+    globalThis.localStorage = prevStorage;
+  }
+});

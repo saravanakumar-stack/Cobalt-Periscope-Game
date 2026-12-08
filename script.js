@@ -3730,12 +3730,19 @@ function triggerGameOver(reason) {
 }
 
 function resetAllProgress() {
+  state.progress.version = SAVE_SCHEMA_VERSION;
   state.progress.unlockedLevel = 1;
   state.progress.completed = {};
   state.progress.stats = { totalAttempts: 0, totalMoves: 0, totalRefunds: 0 };
+  state.checkpoint = null;
+  state.undoStack = [];
   saveProgress();
   renderLevelSelectCards();
   updateTitleProgressNote();
+  if (state.screen === "game" && state.level && state.level.id > 1) {
+    loadLevel(0);
+  }
+  announceStatus("All sector progression cleared; settings preserved.");
 }
 
 function shouldConfirmRestart() {
