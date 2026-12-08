@@ -1793,13 +1793,52 @@ function movePlayer(dx, dy) {
   }
 }
 
+function getReceptorGuidance() {
+  if (!state.level || !state.level.requiresReceptor) {
+    return { status: "not_required", reason: "Receptor not required in this sector.", unlinkedNodes: [] };
+  }
+  if (state.laserDisrupted && state.receptorAligned) {
+    return {
+      status: "disrupted",
+      reason: "Core Surge disrupting Receptor [R] — wait for stabilization.",
+      unlinkedNodes: []
+    };
+  }
+  if (state.receptorPowered) {
+    return { status: "powered", reason: "Receptor [R] energized — Exit unlocked.", unlinkedNodes: [] };
+  }
+  const emitter = state.periscopes.find((p) => p.emitter);
+  const unlinked = state.periscopes.filter((p) => !p.linked);
+  const unlinkedIds = unlinked.map((n) => n.id);
+  if (emitter && emitter.blockedImmediately) {
+    return {
+      status: "emitter_blocked",
+      reason: `Emitter ${emitter.id} is blocked by an obstacle — rotate ${emitter.id}.`,
+      unlinkedNodes: unlinkedIds
+    };
+  }
+  if (unlinked.length > 0) {
+    return {
+      status: "relay_broken",
+      reason: `Relay chain incomplete — link ${unlinkedIds.join(" → ")} to reach Receptor [R].`,
+      unlinkedNodes: unlinkedIds
+    };
+  }
+  const lastNode = state.periscopes[state.periscopes.length - 1];
+  return {
+    status: "final_aim",
+    reason: `All relays linked — aim ${lastNode ? lastNode.id : "final prism"} onto Receptor [R].`,
+    unlinkedNodes: []
+  };
+}
+
 function getLockedExitMessage() {
   if (state.laserDisrupted) {
     return state.receptorAligned
       ? "EXIT LOCKED! Core Surge disrupting Receptor [R] — wait for stabilization."
       : "EXIT LOCKED! Core Surge active — align beam onto Receptor [R] once restored.";
   }
-  return "EXIT LOCKED! Align beam onto Exit Receptor [R] first.";
+  return `EXIT LOCKED! Align beam onto Receptor [R] — ${getReceptorGuidance().reason}`;
 }
 
 function isTileWalkable(x, y) {
@@ -2531,6 +2570,7 @@ function updateHUD() {
 
   const linkedCount = state.periscopes.filter((p) => p.linked).length;
   dom.hudNodes.textContent = `${state.periscopes.length} NODES (${linkedCount} LINKED)`;
+  dom.hudNodes.title = getReceptorGuidance().reason;
   if (dom.hudNodesBar) {
     const linkPct = (linkedCount / Math.max(1, state.periscopes.length)) * 100;
     dom.hudNodesBar.style.width = `${linkPct}%`;
@@ -4011,6 +4051,7 @@ if (typeof module !== "undefined" && module.exports) {
     formatProgressSummary,
     loadLevel,
     movePlayer,
+    getReceptorGuidance,
     getLockedExitMessage,
     isTileWalkable,
     manageMoveBudget,

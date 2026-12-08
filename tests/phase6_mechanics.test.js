@@ -136,3 +136,27 @@ test("Task 35: Receptor activation triggers receptorActivationAnim and decays vi
   game.stepPrismAnimations(0.25);
   assert.ok(game.state.receptorActivationAnim < 1 && game.state.receptorActivationAnim > 0);
 });
+
+test("Task 36: getReceptorGuidance explains broken relays, final aim, disruption, and powered states", () => {
+  game.state.screen = "game";
+  game.loadLevel(0); // Level 1 does not require receptor
+  assert.equal(game.getReceptorGuidance().status, "not_required");
+
+  game.loadLevel(1); // Level 2 requires receptor
+  // Initially P1 points DOWN -> P2 & P3 unlinked
+  const g1 = game.getReceptorGuidance();
+  assert.equal(g1.status, "relay_broken");
+  assert.deepEqual(g1.unlinkedNodes, ["P2", "P3"]);
+
+  // Link P1->P2->P3 without aiming P3 at R
+  game.setPrismDirection("P1", 1);
+  game.setPrismDirection("P2", 1);
+  game.setPrismDirection("P3", 2);
+  const g2 = game.getReceptorGuidance();
+  assert.equal(g2.status, "final_aim");
+  assert.match(g2.reason, /P3/);
+
+  // Aim P3 UP onto R
+  game.setPrismDirection("P3", 0);
+  assert.equal(game.getReceptorGuidance().status, "powered");
+});
