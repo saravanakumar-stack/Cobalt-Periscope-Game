@@ -195,6 +195,7 @@ const state = {
   startPos: { x: 1, y: 1 },
   exitPos: { x: 1, y: 1 },
   receptorPos: null,
+  receptorAligned: false,
   receptorPowered: false,
 
   player: {
@@ -1077,6 +1078,7 @@ function loadLevel(levelIndex) {
   state.startPos = { x: 1, y: 1 };
   state.exitPos = { x: 1, y: 1 };
   state.receptorPos = null;
+  state.receptorAligned = !def.requiresReceptor;
   state.receptorPowered = !def.requiresReceptor;
 
   // Locate special tiles and build decorative under-floor conduits
@@ -1240,7 +1242,7 @@ function movePlayer(dx, dy) {
 
   if (tile === TILE_EXIT && state.level.requiresReceptor && !state.receptorPowered) {
     AudioEngine.wallBump();
-    showToast("EXIT LOCKED! Align beam onto Exit Receptor [R] first.", "warn", 2.4);
+    showToast(getLockedExitMessage(), "warn", 2.4);
     spawnBurst(targetX + 0.5, targetY + 0.5, "#ffb020", 12, 2.4);
     return;
   }
@@ -1275,6 +1277,15 @@ function movePlayer(dx, dy) {
   if (tile === TILE_EXIT && (!state.level.requiresReceptor || state.receptorPowered)) {
     completeLevel();
   }
+}
+
+function getLockedExitMessage() {
+  if (state.laserDisrupted) {
+    return state.receptorAligned
+      ? "EXIT LOCKED! Core Surge disrupting Receptor [R] — wait for stabilization."
+      : "EXIT LOCKED! Core Surge active — align beam onto Receptor [R] once restored.";
+  }
+  return "EXIT LOCKED! Align beam onto Exit Receptor [R] first.";
 }
 
 function isTileWalkable(x, y) {
@@ -1387,6 +1398,7 @@ function calculatePeriscopeBeams() {
     node.linked = node.emitter;
   });
 
+  state.receptorAligned = !state.level.requiresReceptor;
   state.receptorPowered = !state.level.requiresReceptor;
 
   const queue = [];
@@ -1478,6 +1490,7 @@ function traceBeamFromNode(sourceNode, queue, emittedNodes) {
     if (tile === TILE_RECEPTOR) {
       state.beamSegments.push({ x1: segStartX, y1: segStartY, x2: nx + 0.5, y2: ny + 0.5 });
       state.beamReflections.push({ x: nx + 0.5, y: ny + 0.5, kind: "receptor" });
+      state.receptorAligned = true;
       if (!state.laserDisrupted) {
         state.receptorPowered = true;
       }
@@ -2969,6 +2982,7 @@ if (typeof module !== "undefined" && module.exports) {
     saveProgress,
     loadLevel,
     movePlayer,
+    getLockedExitMessage,
     isTileWalkable,
     manageMoveBudget,
     rotatePrism,

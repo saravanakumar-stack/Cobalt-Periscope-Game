@@ -121,6 +121,22 @@ test("Level 2 Exit blocks entry until Exit Receptor [R] is energized", () => {
   assert.equal(game.state.progress.unlockedLevel, 3);
 });
 
+test("Core Surge locked exit reports disruption message when receptor is aligned", () => {
+  resetToTestState({ levelIndex: 2 }); // Level 3
+  // Align P1->P2->P3->P4->R: P1(1), P2(2), P3(0), P4(0) - let's verify exact receptor alignment
+  // Actually let's test getLockedExitMessage across alignment and disruption states:
+  game.state.receptorAligned = false;
+  game.state.laserDisrupted = false;
+  assert.match(game.getLockedExitMessage(), /Align beam/);
+
+  game.state.laserDisrupted = true;
+  assert.match(game.getLockedExitMessage(), /Core Surge active/);
+
+  game.state.receptorAligned = true;
+  game.state.receptorPowered = false;
+  assert.match(game.getLockedExitMessage(), /Core Surge disrupting Receptor/);
+});
+
 test("Magnetic tremors warn and shift periscope orientations on Level 2", () => {
   resetToTestState({ levelIndex: 1 });
   const initialDirs = game.state.periscopes.map((p) => p.dir);
