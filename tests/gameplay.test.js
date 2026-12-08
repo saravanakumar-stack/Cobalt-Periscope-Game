@@ -337,3 +337,37 @@ test("reducedMotion setting persists via localStorage and suppresses tremor shak
     game.state.progress.reducedMotion = false;
   }
 });
+
+test("Keyboard supports CCW rotation (Shift+1..4, Q/E), M mute, and skips text inputs", () => {
+  resetToTestState({ levelIndex: 0 });
+  const makeEvt = (key, extra = {}) => ({
+    key,
+    code: extra.code || "",
+    shiftKey: Boolean(extra.shiftKey),
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    repeat: false,
+    target: extra.target || null,
+    preventDefault() {}
+  });
+
+  const p1Initial = game.state.periscopes[0].dir;
+  // Shift+1 via Digit1 rotates CCW
+  game.handleKeyDown(makeEvt("!", { code: "Digit1", shiftKey: true }));
+  assert.equal(game.state.periscopes[0].dir, (p1Initial + 3) % 4);
+
+  // 'e' rotates CW back to initial
+  game.handleKeyDown(makeEvt("e"));
+  assert.equal(game.state.periscopes[0].dir, p1Initial);
+
+  // 'm' toggles sound mute
+  const soundBefore = game.state.progress.soundOn;
+  game.handleKeyDown(makeEvt("m"));
+  assert.equal(game.state.progress.soundOn, !soundBefore);
+
+  // Shortcuts ignored while typing in a text input
+  game.handleKeyDown(makeEvt("m", { target: { tagName: "INPUT", type: "text" } }));
+  assert.equal(game.state.progress.soundOn, !soundBefore);
+  game.state.progress.soundOn = soundBefore;
+});

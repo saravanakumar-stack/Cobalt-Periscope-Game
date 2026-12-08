@@ -876,6 +876,15 @@ function handleKeyDown(e) {
     return;
   }
 
+  if (key === "m" && !e.repeat && !isAnyModalOpen()) {
+    e.preventDefault();
+    toggleSound();
+    if (state.screen === "game") {
+      showToast(state.progress.soundOn ? "Audio: ON" : "Audio: MUTED", "info", 1.4);
+    }
+    return;
+  }
+
   if (state.screen !== "game") return;
 
   if (key === "escape" || key === "p") {
@@ -902,6 +911,25 @@ function handleKeyDown(e) {
 
   if (state.paused || state.ended || isAnyModalOpen()) return;
 
+  const digitMatch = /^Digit([1-4])$/.exec(e.code || "");
+  const shiftedSymbols = { "!": 0, "@": 1, "#": 2, "$": 3 };
+  if (digitMatch) {
+    const idx = Number(digitMatch[1]) - 1;
+    if (state.periscopes[idx]) {
+      e.preventDefault();
+      rotatePrism(state.periscopes[idx].id, e.shiftKey ? -1 : 1);
+    }
+    return;
+  }
+  if (key in shiftedSymbols) {
+    const idx = shiftedSymbols[key];
+    if (state.periscopes[idx]) {
+      e.preventDefault();
+      rotatePrism(state.periscopes[idx].id, -1);
+    }
+    return;
+  }
+
   if (key === "arrowup" || key === "w") {
     e.preventDefault();
     movePlayer(0, -1);
@@ -914,11 +942,17 @@ function handleKeyDown(e) {
   } else if (key === "arrowright" || key === "d") {
     e.preventDefault();
     movePlayer(1, 0);
+  } else if (key === "q" || key === "e") {
+    const targetId = state.hoverNodeId || state.periscopes[0]?.id;
+    if (targetId) {
+      e.preventDefault();
+      rotatePrism(targetId, key === "q" ? -1 : 1);
+    }
   } else if (["1", "2", "3", "4"].includes(key)) {
     const idx = Number(key) - 1;
     if (state.periscopes[idx]) {
       e.preventDefault();
-      rotatePrism(state.periscopes[idx].id, 1);
+      rotatePrism(state.periscopes[idx].id, e.shiftKey ? -1 : 1);
     }
   }
 }
