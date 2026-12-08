@@ -260,3 +260,35 @@ test("handleWindowBlur auto-pauses active gameplay without restarting", () => {
   game.handleWindowBlur();
   assert.equal(game.state.paused, false);
 });
+
+test("AudioEngine handles missing or failing AudioContext and mute state gracefully", () => {
+  const prevSound = game.state.progress.soundOn;
+  game.AudioEngine.resetAvailability();
+  game.AudioEngine.ctx = null;
+
+  // In Node (no window), playTone returns false without throwing
+  game.state.progress.soundOn = true;
+  assert.equal(game.AudioEngine.playTone(440, 440, 0.1), false);
+
+  // Simulate throwing AudioContext on window
+  const origWindow = global.window;
+  global.window = {
+    AudioContext: function BrokenAudioContext() {
+      throw new Error("Autoplay blocked");
+    }
+  };
+  try {
+    game.AudioEngine.resetAvailability();
+    assert.equal(game.AudioEngine.ensureContext(), null);
+    assert.equal(game.AudioEngine.unavailable, true);
+    assert.equal(game.AudioEngine.playTone(440, 880, 0.1), false);
+
+    // Muted state returns false immediately
+    game.state.progress.soundOn = false;
+    assert.equal(game.AudioEngine.playTone(440, 880, 0.1), false);
+  } finally {
+    global.window = origWindow;
+    game.AudioEngine.resetAvailability();
+    game.state.progress.soundOn = prevSound;
+  }
+});

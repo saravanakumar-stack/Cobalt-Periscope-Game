@@ -269,44 +269,81 @@ const state = {
 // ----------------------------------------------------------------------------
 const AudioEngine = {
   ctx: null,
+  unavailable: false,
 
   ensureContext() {
-    if (!state.progress.soundOn || typeof window === "undefined") return null;
-    if (!this.ctx) {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtx) {
+    if (!state.progress.soundOn || this.unavailable || typeof window === "undefined") {
+      return null;
+    }
+    try {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) {
+          this.unavailable = true;
+          return null;
+        }
         this.ctx = new AudioCtx();
       }
+      if (this.ctx && this.ctx.state === "suspended" && typeof this.ctx.resume === "function") {
+        const p = this.ctx.resume();
+        if (p && typeof p.catch === "function") {
+          p.catch(() => { });
+        }
+      }
+      if (this.ctx && this.ctx.state === "closed") {
+        this.ctx = null;
+        return null;
+      }
+      return this.ctx;
+    } catch (err) {
+      this.unavailable = true;
+      this.ctx = null;
+      return null;
     }
-    if (this.ctx && this.ctx.state === "suspended") {
-      this.ctx.resume().catch(() => { });
-    }
-    return this.ctx;
+  },
+
+  resetAvailability() {
+    this.unavailable = false;
   },
 
   playTone(freq, endFreq, duration, type = "sine", volume = 0.12, delay = 0) {
-    if (!state.progress.soundOn) return;
+    if (!state.progress.soundOn) return false;
     const ctx = this.ensureContext();
-    if (!ctx) return;
+    if (!ctx) return false;
 
-    const now = ctx.currentTime + delay;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
+    try {
+      const now = ctx.currentTime + Math.max(0, delay);
+      const safeDur = Math.max(0.01, duration);
+      const safeVol = Math.max(0.0001, volume);
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
 
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
-    if (endFreq !== freq) {
-      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+      osc.type = type;
+      osc.frequency.setValueAtTime(Math.max(20, freq), now);
+      if (endFreq !== freq) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + safeDur);
+      }
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(safeVol, now + Math.min(0.012, safeDur * 0.5));
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + safeDur);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.onended = () => {
+        try {
+          osc.disconnect();
+          gain.disconnect();
+        } catch (err) {
+          // Ignore cleanup errors on already-disconnected nodes
+        }
+      };
+      osc.start(now);
+      osc.stop(now + safeDur + 0.02);
+      return true;
+    } catch (err) {
+      return false;
     }
-
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(volume, now + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + duration + 0.02);
   },
 
   click() {
