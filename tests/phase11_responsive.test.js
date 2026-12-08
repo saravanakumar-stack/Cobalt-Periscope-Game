@@ -48,3 +48,9 @@ test("Task 84: computeCanvasLayout centers square board without distortion acros
   assert.ok(landscape.tileSize >= 40);
   assert.ok(landscape.boardOriginX > 0);
 });
+
+test("Task 85: getEffectiveDpr caps mobile DPR at 1.5 and desktop at 2.0", () => {
+  assert.equal(game.getEffectiveDpr(3, true), 1.5);
+  assert.equal(game.getEffectiveDpr(1.25, true), 1.25);
+  assert.equal(game.getEffectiveDpr(3, false), 2);
+});

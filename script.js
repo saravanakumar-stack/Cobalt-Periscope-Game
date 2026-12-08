@@ -714,9 +714,21 @@ function handleViewportResize() {
   resizeCanvas();
 }
 
+function isCompactMobileDevice() {
+  if (typeof window === "undefined") return false;
+  const narrow = typeof window.innerWidth === "number" && window.innerWidth <= 768;
+  const coarse = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+  return Boolean(narrow || coarse);
+}
+
+function getEffectiveDpr(rawDpr = typeof window !== "undefined" ? window.devicePixelRatio : 1, compact = isCompactMobileDevice()) {
+  const maxDpr = compact ? 1.5 : 2;
+  return Math.max(1, Math.min(maxDpr, Number(rawDpr) || 1));
+}
+
 function resizeMenuCanvas() {
   if (!dom.menuBgCanvas) return;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = getEffectiveDpr();
   dom.menuBgCanvas.width = Math.max(1, Math.floor(window.innerWidth * dpr));
   dom.menuBgCanvas.height = Math.max(1, Math.floor(window.innerHeight * dpr));
 }
@@ -1959,7 +1971,8 @@ function loadLevel(levelIndex) {
 
 function initAmbientParticles() {
   state.ambientParticles = [];
-  for (let i = 0; i < 56; i++) {
+  const count = isCompactMobileDevice() ? 28 : 56;
+  for (let i = 0; i < count; i++) {
     state.ambientParticles.push({
       x: Math.random(),
       y: Math.random(),
@@ -3633,7 +3646,8 @@ function updateGame(dt) {
 
 function emitBeamPathParticles(forceChance = 0.28) {
   if (state.laserDisrupted || !areEnvironmentalParticlesEnabled()) return 0;
-  if (state.beamSegments.length === 0 || state.fxParticles.length >= 140) return 0;
+  const maxFx = isCompactMobileDevice() ? 70 : 140;
+  if (state.beamSegments.length === 0 || state.fxParticles.length >= maxFx) return 0;
   if (Math.random() >= forceChance) return 0;
 
   const seg = state.beamSegments[Math.floor(Math.random() * state.beamSegments.length)];
@@ -3753,7 +3767,7 @@ function resizeCanvas() {
   const rect = dom.canvasStage.getBoundingClientRect();
   if (rect.width < 20 || rect.height < 20) return;
 
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = getEffectiveDpr();
   const layout = computeCanvasLayout(rect.width, rect.height, state.cols, state.rows, dpr);
 
   dom.canvas.width = layout.width;
@@ -5295,6 +5309,8 @@ if (typeof module !== "undefined" && module.exports) {
     navigateBackFromMenuScreen,
     showScreen,
     handleViewportResize,
+    isCompactMobileDevice,
+    getEffectiveDpr,
     computeCanvasLayout,
     renderBackgroundDepth,
     renderTile,
