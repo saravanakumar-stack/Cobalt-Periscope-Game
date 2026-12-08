@@ -185,6 +185,7 @@ const LEVELS = [
 // ----------------------------------------------------------------------------
 const state = {
   screen: "title", // title | levels | instructions | game
+  previousScreen: "title",
   paused: false,
   ended: false,
   currentLevelIndex: 0,
@@ -1251,10 +1252,19 @@ function pointerEventToTile(e) {
 // UI, LEVEL TRANSITION & NAVIGATION HELPERS
 // ----------------------------------------------------------------------------
 function showScreen(name) {
+  if (!["title", "levels", "instructions", "game"].includes(name)) return false;
+  if (state.screen !== name) {
+    state.previousScreen = state.screen;
+  }
   state.screen = name;
+  if (dom.modalSettings) dom.modalSettings.classList.add("hidden");
+  if (dom.modalConfirm) dom.modalConfirm.classList.add("hidden");
   if (dom.screens) {
     Object.entries(dom.screens).forEach(([key, el]) => {
-      if (el) el.classList.toggle("active", key === name);
+      if (!el) return;
+      const active = key === name;
+      el.classList.toggle("active", active);
+      if (active) el.scrollTop = 0;
     });
   }
   if (dom.menuBgCanvas) {
@@ -1269,6 +1279,7 @@ function showScreen(name) {
   } else if (name === "title" && dom.btnStartGame && typeof dom.btnStartGame.focus === "function") {
     dom.btnStartGame.focus();
   }
+  return true;
 }
 
 function setLoadingState(active, subtitle = "") {

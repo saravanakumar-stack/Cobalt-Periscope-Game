@@ -125,3 +125,12 @@ test("Task 77: setLoadingState updates loading flag and clearLevelTransition res
   game.clearLevelTransition();
   assert.equal(game.state.isLoadingLevel, false);
 });
+
+test("Task 78: showScreen validates screen names and tracks previousScreen cleanly", () => {
+  assert.equal(game.showScreen("title"), true);
+  assert.equal(game.showScreen("levels"), true);
+  assert.equal(game.state.previousScreen, "title");
+  assert.equal(game.showScreen("nonexistent"), false);
+  assert.equal(game.state.screen, "levels");
+  game.showScreen("title");
+});
