@@ -1562,34 +1562,44 @@ function syncSoundUI() {
   }
   if (dom.btnHudSound) {
     dom.btnHudSound.textContent = on ? "SFX: ON" : "SFX: OFF";
+    dom.btnHudSound.setAttribute("aria-pressed", String(on));
   }
 }
 
 function syncSettingsUI() {
   if (dom.btnSettingSound) {
     dom.btnSettingSound.textContent = state.progress.soundOn ? "ON" : "OFF";
+    dom.btnSettingSound.setAttribute("aria-pressed", String(Boolean(state.progress.soundOn)));
   }
   if (dom.inputSettingVolume) {
     const pct = Math.round(clampVolume(state.progress.volume) * 100);
     dom.inputSettingVolume.value = String(pct);
+    dom.inputSettingVolume.setAttribute("aria-valuenow", String(pct));
+    dom.inputSettingVolume.setAttribute("aria-valuetext", `${pct} percent`);
     if (dom.labelSettingVolume) {
       dom.labelSettingVolume.textContent = `${pct}%`;
     }
   }
   if (dom.btnSettingShake) {
     dom.btnSettingShake.textContent = state.progress.shakeOn ? "ON" : "OFF";
+    dom.btnSettingShake.setAttribute("aria-pressed", String(Boolean(state.progress.shakeOn)));
   }
   if (dom.btnSettingParticles) {
-    dom.btnSettingParticles.textContent = state.progress.particlesOn !== false ? "ON" : "OFF";
+    const particlesEnabled = state.progress.particlesOn !== false;
+    dom.btnSettingParticles.textContent = particlesEnabled ? "ON" : "OFF";
+    dom.btnSettingParticles.setAttribute("aria-pressed", String(particlesEnabled));
   }
   if (dom.btnSettingReducedMotion) {
     dom.btnSettingReducedMotion.textContent = state.progress.reducedMotion ? "ON" : "OFF";
+    dom.btnSettingReducedMotion.setAttribute("aria-pressed", String(Boolean(state.progress.reducedMotion)));
   }
   if (dom.btnSettingHighContrast) {
     dom.btnSettingHighContrast.textContent = state.progress.highContrast ? "ON" : "OFF";
+    dom.btnSettingHighContrast.setAttribute("aria-pressed", String(Boolean(state.progress.highContrast)));
   }
   if (dom.btnSettingControls) {
     dom.btnSettingControls.textContent = state.progress.touchMode.toUpperCase();
+    dom.btnSettingControls.setAttribute("aria-label", `On-screen controls mode: ${state.progress.touchMode.toUpperCase()}`);
   }
 }
 
@@ -3422,8 +3432,13 @@ function updateHUD() {
   touchBtns.forEach((btn) => {
     const node = state.periscopes.find((p) => p.id === btn.dataset.nodeId);
     if (node) {
-      btn.textContent = `${node.id} ${DIR_VECTORS[node.dir].arrow}`;
+      const dirInfo = DIR_VECTORS[node.dir];
+      btn.textContent = `${node.id} ${dirInfo.arrow}`;
       btn.classList.toggle("linked", node.linked);
+      btn.setAttribute(
+        "aria-label",
+        `Rotate ${node.id}, pointing ${dirInfo.name}${node.linked ? ", linked" : ""}`
+      );
     }
   });
 
@@ -5394,6 +5409,8 @@ if (typeof module !== "undefined" && module.exports) {
     handleKeyDown,
     navigateBackFromMenuScreen,
     showScreen,
+    syncSoundUI,
+    syncSettingsUI,
     handleViewportResize,
     isCompactMobileDevice,
     getEffectiveDpr,

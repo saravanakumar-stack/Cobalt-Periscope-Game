@@ -89,3 +89,42 @@ test("Task 90: High-contrast mode refines tokens and borders across menus, modal
   assert.match(css, /body\.high-contrast\s+\.btn-hud/);
   assert.match(css, /body\.high-contrast\s+:focus-visible/);
 });
+
+test("Task 91: Screen reader labels cover HUD, settings toggles, volume slider, and canvas", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  assert.match(html, /id="gameCanvas"[^>]*role="img"[^>]*aria-describedby="canvas-toast"/);
+  assert.match(html, /id="btn-hud-undo"[^>]*aria-label=/);
+  assert.match(html, /id="btn-hud-sound"[^>]*aria-pressed=/);
+  assert.match(html, /id="btn-setting-high-contrast"[^>]*aria-pressed=/);
+  assert.match(html, /id="input-setting-volume"[^>]*aria-valuetext=/);
+
+  const attrs = new Map();
+  const makeEl = () => ({
+    textContent: "",
+    value: "",
+    setAttribute(k, v) {
+      attrs.set(k, v);
+    }
+  });
+  const orig = {
+    btnSettingHighContrast: game.dom.btnSettingHighContrast,
+    inputSettingVolume: game.dom.inputSettingVolume,
+    labelSettingVolume: game.dom.labelSettingVolume
+  };
+  try {
+    game.dom.btnSettingHighContrast = makeEl();
+    game.dom.inputSettingVolume = makeEl();
+    game.dom.labelSettingVolume = makeEl();
+    game.state.progress.highContrast = true;
+    game.state.progress.volume = 0.65;
+    game.syncSettingsUI();
+    assert.equal(attrs.get("aria-valuetext"), "65 percent");
+    assert.equal(attrs.get("aria-pressed"), "true");
+  } finally {
+    game.dom.btnSettingHighContrast = orig.btnSettingHighContrast;
+    game.dom.inputSettingVolume = orig.inputSettingVolume;
+    game.dom.labelSettingVolume = orig.labelSettingVolume;
+    game.state.progress.highContrast = false;
+    game.state.progress.volume = 0.8;
+  }
+});

@@ -262,10 +262,14 @@
         </div>
 
         <div class="hud-actions">
-          <button id="btn-hud-undo" class="btn btn-hud" type="button" title="Undo Last Action (Z)" disabled>UNDO</button>
-          <button id="btn-hud-pause" class="btn btn-hud" type="button" title="Pause Game">PAUSE</button>
-          <button id="btn-hud-restart" class="btn btn-hud" type="button" title="Restart Level">RESTART</button>
-          <button id="btn-hud-sound" class="btn btn-hud" type="button" title="Toggle Sound">SFX: ON</button>
+          <button id="btn-hud-undo" class="btn btn-hud" type="button" title="Undo Last Action (Z)"
+            aria-label="Undo last action" disabled>UNDO</button>
+          <button id="btn-hud-pause" class="btn btn-hud" type="button" title="Pause Game"
+            aria-label="Pause mission">PAUSE</button>
+          <button id="btn-hud-restart" class="btn btn-hud" type="button" title="Restart Level"
+            aria-label="Restart current level">RESTART</button>
+          <button id="btn-hud-sound" class="btn btn-hud" type="button" title="Toggle Sound"
+            aria-label="Toggle sound effects" aria-pressed="true">SFX: ON</button>
         </div>
       </header>
 
@@ -285,7 +289,8 @@
 
       <!-- Canvas Stage -->
       <main class="canvas-stage" id="canvas-stage">
-        <canvas id="gameCanvas" aria-label="Cobalt Periscope Game Board"></canvas>
+        <canvas id="gameCanvas" role="img" aria-label="Cobalt Periscope Game Board"
+          aria-describedby="canvas-toast"></canvas>
         <div id="canvas-toast" class="canvas-toast hidden" role="status" aria-live="polite"></div>
       </main>
 
@@ -332,7 +337,8 @@
               <strong>Audio &amp; Synthesized SFX</strong>
               <p>Enable Web Audio laser, prism, and tremor effects</p>
             </div>
-            <button id="btn-setting-sound" class="btn btn-secondary" type="button">ON</button>
+            <button id="btn-setting-sound" class="btn btn-secondary" type="button"
+              aria-label="Toggle synthesized sound effects" aria-pressed="true">ON</button>
           </div>
 
           <div class="setting-row">
@@ -342,7 +348,8 @@
             </div>
             <div class="volume-control">
               <input id="input-setting-volume" type="range" min="0" max="100" step="5" value="80"
-                aria-label="Master Volume" />
+                aria-label="Master Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="80"
+                aria-valuetext="80 percent" />
               <span id="label-setting-volume" class="volume-value mono">80%</span>
             </div>
           </div>
@@ -353,7 +360,8 @@
               <strong>Tremor Visual Shake</strong>
               <p>Camera rumble during magnetic ore tremors</p>
             </div>
-            <button id="btn-setting-shake" class="btn btn-secondary" type="button">ON</button>
+            <button id="btn-setting-shake" class="btn btn-secondary" type="button"
+              aria-label="Toggle tremor screen shake" aria-pressed="true">ON</button>
           </div>
 
           <div class="setting-row">
@@ -361,7 +369,8 @@
               <strong>Environmental Particles</strong>
               <p>Subtle floating cavern dust and crystal glimmer motes</p>
             </div>
-            <button id="btn-setting-particles" class="btn btn-secondary" type="button">ON</button>
+            <button id="btn-setting-particles" class="btn btn-secondary" type="button"
+              aria-label="Toggle environmental particles" aria-pressed="true">ON</button>
           </div>
 
           <div class="setting-row">
@@ -369,7 +378,8 @@
               <strong>On-Screen Controls</strong>
               <p>Show D-Pad and Prism quick buttons below board</p>
             </div>
-            <button id="btn-setting-controls" class="btn btn-secondary" type="button">AUTO</button>
+            <button id="btn-setting-controls" class="btn btn-secondary" type="button"
+              aria-label="Cycle on-screen controls mode">AUTO</button>
           </div>
 
           <div class="settings-group-label">ACCESSIBILITY</div>
@@ -378,7 +388,8 @@
               <strong>Reduced Motion &amp; Effects</strong>
               <p>Minimize scanlines, shake, and decorative particle effects</p>
             </div>
-            <button id="btn-setting-reduced-motion" class="btn btn-secondary" type="button">OFF</button>
+            <button id="btn-setting-reduced-motion" class="btn btn-secondary" type="button"
+              aria-label="Toggle reduced motion mode" aria-pressed="false">OFF</button>
           </div>
 
           <div class="setting-row">
@@ -386,7 +397,8 @@
               <strong>High-Contrast &amp; Colorblind Mode</strong>
               <p>Distinct hazard/safe symbols, stronger borders, and clear direction cues</p>
             </div>
-            <button id="btn-setting-high-contrast" class="btn btn-secondary" type="button">OFF</button>
+            <button id="btn-setting-high-contrast" class="btn btn-secondary" type="button"
+              aria-label="Toggle high-contrast and colorblind mode" aria-pressed="false">OFF</button>
           </div>
 
           <div class="settings-group-label">DATA MANAGEMENT</div>
@@ -395,7 +407,8 @@
               <strong>Reset Saved Progress</strong>
               <p>Lock Levels 2 &amp; 3 and clear best move records</p>
             </div>
-            <button id="btn-setting-reset" class="btn btn-danger" type="button">RESET</button>
+            <button id="btn-setting-reset" class="btn btn-danger" type="button"
+              aria-label="Reset all saved sector progress">RESET</button>
           </div>
         </div>
         <div class="modal-actions">
