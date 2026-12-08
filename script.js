@@ -250,6 +250,8 @@ const state = {
   floatingTexts: [],
   toastTimer: 0,
   transitionTimeout: null,
+  transitionHideTimeout: null,
+  transitionToken: 0,
 
   // Progress & preferences
   progress: {
@@ -863,12 +865,26 @@ function showScreen(name) {
   }
 }
 
-function playLevelTransition(levelDef) {
-  if (!dom.levelTransition || !levelDef) return;
+function clearLevelTransition() {
   if (state.transitionTimeout) {
     clearTimeout(state.transitionTimeout);
     state.transitionTimeout = null;
   }
+  if (state.transitionHideTimeout) {
+    clearTimeout(state.transitionHideTimeout);
+    state.transitionHideTimeout = null;
+  }
+  state.transitionToken += 1;
+  if (dom.levelTransition) {
+    dom.levelTransition.classList.remove("active");
+    dom.levelTransition.classList.add("hidden");
+  }
+}
+
+function playLevelTransition(levelDef) {
+  if (!dom.levelTransition || !levelDef) return;
+  clearLevelTransition();
+  const token = state.transitionToken;
 
   dom.transitionTitle.textContent = `LEVEL ${levelDef.id}: ${levelDef.name}`;
   dom.transitionSub.textContent =
@@ -884,12 +900,17 @@ function playLevelTransition(levelDef) {
   dom.levelTransition.classList.add("active");
 
   requestAnimationFrame(() => {
+    if (state.transitionToken !== token) return;
     dom.transitionBarFill.style.width = "100%";
   });
 
   state.transitionTimeout = setTimeout(() => {
+    state.transitionTimeout = null;
+    if (state.transitionToken !== token) return;
     dom.levelTransition.classList.remove("active");
-    setTimeout(() => {
+    state.transitionHideTimeout = setTimeout(() => {
+      state.transitionHideTimeout = null;
+      if (state.transitionToken !== token) return;
       dom.levelTransition.classList.add("hidden");
     }, 260);
   }, 520);
@@ -911,6 +932,7 @@ function startLevelFromMenu(index) {
 }
 
 function returnToMainMenu() {
+  clearLevelTransition();
   state.paused = false;
   state.ended = false;
   hideAllGameplayModals();
@@ -2960,6 +2982,8 @@ if (typeof module !== "undefined" && module.exports) {
     completeLevel,
     triggerGameOver,
     restartLevel,
+    clearLevelTransition,
+    playLevelTransition,
     togglePause,
     toggleSound,
     handleKeyDown,

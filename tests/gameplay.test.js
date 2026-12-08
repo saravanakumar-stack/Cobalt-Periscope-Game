@@ -170,3 +170,13 @@ test("Sentry patrol movement and collision detection end game on contact", () =>
   game.checkCollisions(0.016);
   assert.equal(game.state.ended, true);
 });
+
+test("clearLevelTransition resets transition timers and increments transitionToken", () => {
+  const prevToken = game.state.transitionToken;
+  game.state.transitionTimeout = setTimeout(() => {}, 5000);
+  game.state.transitionHideTimeout = setTimeout(() => {}, 5000);
+  game.clearLevelTransition();
+  assert.equal(game.state.transitionTimeout, null);
+  assert.equal(game.state.transitionHideTimeout, null);
+  assert.equal(game.state.transitionToken, prevToken + 1);
+});
