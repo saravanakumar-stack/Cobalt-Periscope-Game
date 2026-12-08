@@ -4066,6 +4066,44 @@ function getHazardPulse(x, isRecovering = false, time = state.time) {
   return 0.58 + Math.sin(time * freq + x * 0.65) * 0.22;
 }
 
+function getColorblindTileOverlay(tile, opts = {}) {
+  const highContrast = opts.highContrast !== undefined ? Boolean(opts.highContrast) : isHighContrastActive();
+  const isLit = Boolean(opts.isLit);
+  const consumed = Boolean(opts.consumed);
+  const open = Boolean(opts.open);
+
+  if (!highContrast) {
+    return { active: false, symbol: "", pattern: "none" };
+  }
+
+  if (tile === TILE_CRYSTAL) {
+    return { active: true, symbol: "▲", pattern: "solid-barrier" };
+  }
+  if (tile === TILE_MIRROR_FWD) {
+    return { active: true, symbol: "/", pattern: "diagonal-fwd" };
+  }
+  if (tile === TILE_MIRROR_BACK) {
+    return { active: true, symbol: "\\", pattern: "diagonal-back" };
+  }
+  if (tile === TILE_MATCH) {
+    if (consumed) return { active: true, symbol: "✓", pattern: "checked" };
+    return isLit
+      ? { active: true, symbol: "+1", pattern: "solid-diamond" }
+      : { active: true, symbol: "◇", pattern: "dashed-diamond" };
+  }
+  if (tile === TILE_EXIT) {
+    return open
+      ? { active: true, symbol: "★", pattern: "double-ring" }
+      : { active: true, symbol: "✕", pattern: "locked-hatch" };
+  }
+  if (tile === TILE_RECEPTOR) {
+    return open
+      ? { active: true, symbol: "●", pattern: "energized" }
+      : { active: true, symbol: "○", pattern: "unpowered" };
+  }
+  return { active: false, symbol: "", pattern: "none" };
+}
+
 function renderTile(ctx, x, y, ts) {
   const tile = state.grid[y][x];
   const px = x * ts;
@@ -4152,6 +4190,18 @@ function renderTile(ctx, x, y, ts) {
     ctx.beginPath();
     ctx.arc(cx + Math.sin(state.time * 4 + x) * ts * 0.08, cy - orbOffset * ts * 0.42, Math.max(1.2, ts * 0.04), 0, Math.PI * 2);
     ctx.fill();
+
+    if (isHighContrastActive()) {
+      const cb = getColorblindTileOverlay(tile, { highContrast: true });
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(px + 2, py + 2, ts - 4, ts - 4);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `900 ${Math.max(8, Math.floor(ts * 0.19))}px ${getMonoFont()}`;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.fillText(cb.symbol, px + 5, py + 4);
+    }
     return;
   }
 
@@ -4309,9 +4359,24 @@ function renderTile(ctx, x, y, ts) {
       ctx.fill();
       ctx.stroke();
       ctx.restore();
+
+      if (isHighContrastActive()) {
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `900 ${Math.max(8, Math.floor(ts * 0.22))}px ${getMonoFont()}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("+1", cx, cy);
+      }
     } else {
-      ctx.strokeStyle = "rgba(148, 163, 184, 0.45)";
-      ctx.lineWidth = 1.5;
+      ctx.save();
+      if (isHighContrastActive()) {
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.lineWidth = 2;
+      } else {
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.45)";
+        ctx.lineWidth = 1.5;
+      }
       ctx.beginPath();
       ctx.moveTo(cx, cy - r);
       ctx.lineTo(cx + r, cy);
@@ -4319,6 +4384,7 @@ function renderTile(ctx, x, y, ts) {
       ctx.lineTo(cx - r, cy);
       ctx.closePath();
       ctx.stroke();
+      ctx.restore();
     }
     return;
   }
@@ -4353,6 +4419,18 @@ function renderTile(ctx, x, y, ts) {
     ctx.strokeStyle = "#ffffff";
     ctx.lineWidth = Math.max(1.4, ts * 0.04);
     ctx.stroke();
+
+    if (isHighContrastActive()) {
+      const cb = getColorblindTileOverlay(tile, { highContrast: true });
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(px + 2.5, py + 2.5, ts - 5, ts - 5);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `900 ${Math.max(8, Math.floor(ts * 0.2))}px ${getMonoFont()}`;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.fillText(cb.symbol, px + 5, py + 4);
+    }
     ctx.restore();
     return;
   }
@@ -4499,19 +4577,25 @@ function renderTile(ctx, x, y, ts) {
       ctx.font = `900 ${Math.max(8, Math.floor(ts * 0.21))}px ${getMonoFont()}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("EXIT", cx, cy);
+      ctx.fillText(isHighContrastActive() ? "★ EXIT" : "EXIT", cx, cy);
     } else {
       ctx.fillStyle = "rgba(255, 176, 32, 0.15)";
       ctx.fillRect(px + 2, py + 2, ts - 4, ts - 4);
       ctx.strokeStyle = "#ffb020";
-      ctx.lineWidth = 2;
+      ctx.lineWidth = isHighContrastActive() ? 2.6 : 2;
       ctx.strokeRect(px + 3, py + 3, ts - 6, ts - 6);
+
+      if (isHighContrastActive()) {
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(px + 6, py + 6, ts - 12, ts - 12);
+      }
 
       ctx.fillStyle = "#ffd37a";
       ctx.font = `800 ${Math.max(8, Math.floor(ts * 0.2))}px ${getMonoFont()}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("LOCK", cx, cy);
+      ctx.fillText(isHighContrastActive() ? "✕ LOCK" : "LOCK", cx, cy);
     }
     ctx.restore();
   }
@@ -5233,6 +5317,7 @@ if (typeof module !== "undefined" && module.exports) {
     isReducedMotionActive,
     areEnvironmentalParticlesEnabled,
     isHighContrastActive,
+    getColorblindTileOverlay,
     applyAccessibilityPreferences,
     formatElapsedTime,
     formatStarRating,
