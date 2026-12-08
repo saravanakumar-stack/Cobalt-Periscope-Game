@@ -185,3 +185,32 @@ test("Task 102: AudioEngine.hazardWarn triggers urgency-scaled warning pulses", 
     game.state.progress.volume = prevVol;
   }
 });
+
+test("Task 103: AudioEngine.sentryAlert fires radar chirp once per detection cycle", () => {
+  const prevWin = globalThis.window;
+  const prevSound = game.state.progress.soundOn;
+  const prevVol = game.state.progress.volume;
+  const harness = createMockAudioHarness();
+  globalThis.window = { AudioContext: harness.MockAudioContext };
+
+  try {
+    game.AudioEngine.ctx = null;
+    game.AudioEngine.resetAvailability();
+    game.state.progress.soundOn = true;
+    game.state.progress.volume = 0.8;
+
+    const sentry = { x: 2, y: 2, angle: 0, alertState: "patrol", recoveryTimer: 0, detectFlash: 0, detectNotified: false };
+    game.updateSentryAlertState(sentry, true, 0.05);
+    assert.equal(game.AudioEngine.lastCue, "sentryAlert");
+    assert.equal(harness.createdOscillators.length, 2);
+
+    // Subsequent spotted frame must not spam extra chirps
+    game.updateSentryAlertState(sentry, true, 0.05);
+    assert.equal(harness.createdOscillators.length, 2);
+  } finally {
+    game.AudioEngine.ctx = null;
+    globalThis.window = prevWin;
+    game.state.progress.soundOn = prevSound;
+    game.state.progress.volume = prevVol;
+  }
+});

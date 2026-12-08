@@ -444,6 +444,12 @@ const AudioEngine = {
     this.playTone(580 + lift, 430 + lift, 0.11, "sine", 0.07, 0.09);
   },
 
+  sentryAlert() {
+    this.lastCue = "sentryAlert";
+    this.playTone(840, 1260, 0.07, "square", 0.05, 0);
+    this.playTone(1260, 980, 0.09, "triangle", 0.07, 0.065);
+  },
+
   tremorStrike() {
     this.playTone(140, 48, 0.35, "sawtooth", 0.14);
     this.playTone(420, 180, 0.22, "square", 0.06, 0.04);
@@ -3141,6 +3147,7 @@ function updateSentryAlertState(sentry, spotted, dt) {
     sentry.detectFlash = Math.max(sentry.detectFlash || 0, 0.85);
     if (!sentry.detectNotified) {
       sentry.detectNotified = true;
+      AudioEngine.sentryAlert();
       spawnBurst(sentry.x + 0.5, sentry.y + 0.5, "#ffb020", 8, 2.0);
     }
     return;
