@@ -1576,6 +1576,7 @@ function loadLevel(levelIndex) {
     rotAnimProgress: 0,
     emitter: Boolean(p.emitter),
     linked: Boolean(p.emitter),
+    blockedImmediately: false,
     pulse: 0
   }));
 
@@ -2043,6 +2044,14 @@ function traceRayFromGrid(startX, startY, dirIndex, callbacks = {}) {
 
     if (nx < 0 || nx >= state.cols || ny < 0 || ny >= state.rows) {
       segments.push({ x1: segStartX, y1: segStartY, x2: cx + 0.5, y2: cy + 0.5 });
+      reflections.push({
+        x: cx + 0.5,
+        y: cy + 0.5,
+        kind: "boundary",
+        dx,
+        dy,
+        distance: step
+      });
       break;
     }
 
@@ -2055,7 +2064,11 @@ function traceRayFromGrid(startX, startY, dirIndex, callbacks = {}) {
       reflections.push({
         x: hitX,
         y: hitY,
-        kind: tile === TILE_CRYSTAL ? "crystal" : "impact"
+        kind: tile === TILE_CRYSTAL ? "crystal" : "impact",
+        dx,
+        dy,
+        blockerTile: tile,
+        distance: step
       });
       break;
     }
@@ -2130,6 +2143,10 @@ function traceBeamFromNode(sourceNode, queue, emittedNodes) {
   });
 
   const powerLevel = poweredReceptor ? 3 : linkedTarget || !sourceNode.emitter ? 2 : 1;
+  const firstRef = reflections[0];
+  sourceNode.blockedImmediately = Boolean(
+    firstRef && (firstRef.kind === "impact" || firstRef.kind === "crystal") && firstRef.distance === 0
+  );
   segments.forEach((seg) => {
     seg.sourceId = sourceNode.id;
     seg.powered = !state.laserDisrupted && powerLevel >= 2;
@@ -3507,12 +3524,22 @@ function renderBeams(ctx, ts) {
       const radius = pt.kind === "mirror" || pt.kind === "crystal" ? ts * 0.22 : ts * 0.14;
       const grad = ctx.createRadialGradient(rx, ry, 1, rx, ry, radius * 2);
       grad.addColorStop(0, "rgba(255, 255, 255, 0.95)");
-      grad.addColorStop(0.45, "rgba(0, 216, 255, 0.65)");
+      grad.addColorStop(0.45, pt.kind === "impact" ? "rgba(255, 176, 32, 0.68)" : "rgba(0, 216, 255, 0.65)");
       grad.addColorStop(1, "rgba(0, 216, 255, 0)");
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.arc(rx, ry, radius * 2, 0, Math.PI * 2);
       ctx.fill();
+
+      // Directional obstacle blocker shield arc at wall/crystal termination
+      if ((pt.kind === "impact" || pt.kind === "crystal") && (pt.dx || pt.dy)) {
+        const backAngle = Math.atan2(-pt.dy, -pt.dx);
+        ctx.strokeStyle = pt.kind === "crystal" ? "rgba(186, 230, 253, 0.9)" : "rgba(255, 176, 32, 0.88)";
+        ctx.lineWidth = Math.max(1.6, ts * 0.05);
+        ctx.beginPath();
+        ctx.arc(rx, ry, ts * 0.16, backAngle - 0.85, backAngle + 0.85);
+        ctx.stroke();
+      }
     });
 
     // Beam intersection interference nodes
@@ -3570,9 +3597,13 @@ function renderPeriscopeNode(ctx, node, ts) {
     }
   }
 
-  // Hover, shift, or pulse aura
-  if (hovered || node.pulse > 0 || shifted) {
-    ctx.strokeStyle = shifted ? "rgba(181, 92, 255, 0.95)" : "rgba(0, 216, 255, 0.88)";
+  // Hover, shift, blocked, or pulse aura
+  if (hovered || node.pulse > 0 || shifted || (node.linked && node.blockedImmediately)) {
+    ctx.strokeStyle = shifted
+      ? "rgba(181, 92, 255, 0.95)"
+      : node.linked && node.blockedImmediately
+        ? "rgba(255, 176, 32, 0.88)"
+        : "rgba(0, 216, 255, 0.88)";
     ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.arc(cx, cy, r + ts * (0.08 + node.pulse * 0.08), 0, Math.PI * 2);

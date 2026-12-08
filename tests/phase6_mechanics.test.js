@@ -87,3 +87,18 @@ test("Task 32: Beam segments distinguish base, relay-linked, and receptor-powere
   assert.equal(p3Seg.powered, true);
   assert.equal(p3Seg.powerLevel, 3);
 });
+
+test("Task 33: Beam blocker reflections capture obstacle metadata and immediate wall blocks", () => {
+  game.state.screen = "game";
+  game.loadLevel(0); // Level 1 P1 at (1,2) facing UP (0) into '#' at (1,0) via (1,1)='.'
+  assert.equal(game.state.periscopes[0].blockedImmediately, false);
+  const firstRef = game.state.beamReflections[0];
+  assert.equal(firstRef.kind, "impact");
+  assert.equal(firstRef.blockerTile, game.TILE_WALL);
+  assert.equal(firstRef.dy, -1);
+
+  // Aim P1 LEFT into '#' at (0,2) -> immediate distance 0 block
+  game.setPrismDirection("P1", 3);
+  assert.equal(game.state.periscopes[0].blockedImmediately, true);
+  assert.equal(game.state.beamReflections[0].distance, 0);
+});
