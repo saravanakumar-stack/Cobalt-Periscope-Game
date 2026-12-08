@@ -38,6 +38,17 @@ test("Task 50: updateSentryAlertState transitions patrol -> alert -> recovery ->
   assert.ok(sentry.recoveryTimer > 0);
 
   game.updateSentryAlertState(sentry, false, 1.2);
-  assert.equal(sentry.alertState, "patrol");
+  assert.equal(game.state.sentries[0].alertState, "patrol");
   assert.equal(sentry.recoveryTimer, 0);
+});
+
+test("Task 51: getSentryVisionStyle distinguishes patrol, alert, and recovery visuals", () => {
+  const p = game.getSentryVisionStyle("patrol");
+  const a = game.getSentryVisionStyle("alert");
+  const r = game.getSentryVisionStyle("recovery");
+  assert.equal(p.badge, "");
+  assert.equal(a.badge, "!");
+  assert.equal(r.badge, "?");
+  assert.notEqual(p.ringColor, a.ringColor);
+  assert.notEqual(a.ringColor, r.ringColor);
 });

@@ -4294,11 +4294,37 @@ function renderPeriscopeNode(ctx, node, ts) {
   ctx.restore();
 }
 
+function getSentryVisionStyle(alertState) {
+  if (alertState === "alert") {
+    return {
+      coneInner: "rgba(255, 176, 32, 0.42)",
+      coneOuter: "rgba(255, 176, 32, 0)",
+      ringColor: "#ffb020",
+      badge: "!"
+    };
+  }
+  if (alertState === "recovery") {
+    return {
+      coneInner: "rgba(181, 92, 255, 0.34)",
+      coneOuter: "rgba(181, 92, 255, 0)",
+      ringColor: "#b55cff",
+      badge: "?"
+    };
+  }
+  return {
+    coneInner: "rgba(255, 59, 92, 0.32)",
+    coneOuter: "rgba(255, 59, 92, 0)",
+    ringColor: "#ff5c7a",
+    badge: ""
+  };
+}
+
 function renderSentry(ctx, sentry, ts) {
-  const bob = Math.sin(sentry.scanPulse * 1.1) * ts * 0.03;
+  const bob = isReducedMotionActive() ? 0 : Math.sin(sentry.scanPulse * 1.1) * ts * 0.03;
   const cx = (sentry.x + 0.5) * ts;
   const cy = (sentry.y + 0.5) * ts + bob;
   const r = ts * 0.32;
+  const visionStyle = getSentryVisionStyle(sentry.alertState);
 
   ctx.save();
 
@@ -4320,19 +4346,28 @@ function renderSentry(ctx, sentry, ts) {
   ctx.arc(cx, cy, r * 2, 0, Math.PI * 2);
   ctx.fill();
 
-  // Volumetric Directional Scanner Wedge
+  // Volumetric Directional Scanner Wedge (colored & styled by alertState)
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(sentry.angle);
-  const scanGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, r * 2.2);
-  scanGrad.addColorStop(0, "rgba(255, 59, 92, 0.34)");
-  scanGrad.addColorStop(1, "rgba(255, 59, 92, 0)");
+  const coneRadius = sentry.alertState === "alert" ? r * 3.1 : r * 2.5;
+  const scanGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, coneRadius);
+  scanGrad.addColorStop(0, visionStyle.coneInner);
+  scanGrad.addColorStop(1, visionStyle.coneOuter);
   ctx.fillStyle = scanGrad;
   ctx.beginPath();
   ctx.moveTo(0, 0);
-  ctx.arc(0, 0, r * 2.2, -0.46, 0.46);
+  ctx.arc(0, 0, coneRadius, -0.52, 0.52);
   ctx.closePath();
   ctx.fill();
+
+  ctx.strokeStyle = visionStyle.ringColor;
+  ctx.globalAlpha = sentry.alertState === "patrol" ? 0.32 : 0.65;
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.arc(0, 0, coneRadius * 0.88, -0.5, 0.5);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
 
   // Articulated silver-gunmetal robot stabilizer fins
   ctx.fillStyle = "#64748b";
@@ -4357,7 +4392,7 @@ function renderSentry(ctx, sentry, ts) {
   hullGrad.addColorStop(0, "#475569");
   hullGrad.addColorStop(1, "#1e1b2e");
   ctx.fillStyle = hullGrad;
-  ctx.strokeStyle = "#ff5c7a";
+  ctx.strokeStyle = visionStyle.ringColor;
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.arc(cx, cy, r * 0.68, 0, Math.PI * 2);
@@ -4377,15 +4412,16 @@ function renderSentry(ctx, sentry, ts) {
   ctx.arc(ex, ey, r * 0.1, 0, Math.PI * 2);
   ctx.fill();
 
-  if ((sentry.detectFlash || 0) > 0.05) {
-    ctx.fillStyle = `rgba(255, 176, 32, ${Math.min(1, sentry.detectFlash)})`;
+  const glyph = visionStyle.badge || ((sentry.detectFlash || 0) > 0.05 ? "!" : "");
+  if (glyph) {
+    ctx.fillStyle = visionStyle.ringColor;
     ctx.strokeStyle = "#020816";
     ctx.lineWidth = 2.5;
     ctx.font = `900 ${Math.max(10, Math.floor(ts * 0.28))}px ${getMonoFont()}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
-    ctx.strokeText("!", cx, cy - r * 1.15);
-    ctx.fillText("!", cx, cy - r * 1.15);
+    ctx.strokeText(glyph, cx, cy - r * 1.15);
+    ctx.fillText(glyph, cx, cy - r * 1.15);
   }
 
   ctx.restore();
@@ -4611,6 +4647,7 @@ if (typeof module !== "undefined" && module.exports) {
     hasTileLineOfSight,
     isPlayerInSentryVision,
     updateSentryAlertState,
+    getSentryVisionStyle,
     checkCollisions,
     getHazardGraceRatio,
     updateMagneticTremors,
