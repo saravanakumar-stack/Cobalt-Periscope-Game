@@ -196,3 +196,10 @@ test("clearLevelTransition resets transition timers and increments transitionTok
   assert.equal(game.state.transitionHideTimeout, null);
   assert.equal(game.state.transitionToken, prevToken + 1);
 });
+
+test("formatProgressSummary derives total sector count from LEVELS.length", () => {
+  game.state.progress.completed = { 1: { bestMovesLeft: 5, bestRefunds: 1 } };
+  game.state.progress.unlockedLevel = 2;
+  const summary = game.formatProgressSummary();
+  assert.ok(summary.includes(`1/${game.LEVELS.length} Sectors Completed`));
+});

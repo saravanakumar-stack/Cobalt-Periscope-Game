@@ -469,7 +469,7 @@ function loadProgress() {
     if (raw) {
       const parsed = JSON.parse(raw);
       state.progress = {
-        unlockedLevel: Math.max(1, Math.min(3, Number(parsed.unlockedLevel) || 1)),
+        unlockedLevel: Math.max(1, Math.min(LEVELS.length, Number(parsed.unlockedLevel) || 1)),
         completed: parsed.completed && typeof parsed.completed === "object" ? parsed.completed : {},
         soundOn: parsed.soundOn !== undefined ? Boolean(parsed.soundOn) : true,
         shakeOn: parsed.shakeOn !== undefined ? Boolean(parsed.shakeOn) : true,
@@ -985,11 +985,14 @@ function syncTouchControlsVisibility() {
   }
 }
 
+function formatProgressSummary() {
+  const doneCount = Object.keys(state.progress.completed).length;
+  return `Progress saved locally • ${doneCount}/${LEVELS.length} Sectors Completed • Highest Unlocked: Level ${state.progress.unlockedLevel}`;
+}
+
 function updateTitleProgressNote() {
   if (!dom.titleProgressNote) return;
-  const doneCount = Object.keys(state.progress.completed).length;
-  dom.titleProgressNote.textContent =
-    `Progress saved locally • ${doneCount}/3 Sectors Completed • Highest Unlocked: Level ${state.progress.unlockedLevel}`;
+  dom.titleProgressNote.textContent = formatProgressSummary();
 }
 
 function renderLevelSelectCards() {
@@ -1012,7 +1015,7 @@ function renderLevelSelectCards() {
     card.innerHTML = `
       <div>
         <div class="level-card-top">
-          <span class="level-num">SECTOR 0${lvl.id}</span>
+          <span class="level-num">SECTOR ${String(lvl.id).padStart(2, "0")}</span>
           <span class="diff-badge ${lvl.diffClass}">${lvl.difficulty}</span>
         </div>
         <h3>${lvl.name}</h3>
@@ -1701,7 +1704,11 @@ function updateLaserDisruptions(dt) {
     AudioEngine.disruption();
     calculatePeriscopeBeams();
     updateHUD();
-    showToast("CORE SURGE: Temporary laser disruption (2.4s)!", "warn", 2.3);
+    showToast(
+      `CORE SURGE: Temporary laser disruption (${cfg.duration.toFixed(1)}s)!`,
+      "warn",
+      Math.max(1.8, cfg.duration - 0.1)
+    );
   }
 }
 
@@ -1753,7 +1760,7 @@ function openVictoryModal() {
     0
   );
   dom.victoryStats.innerHTML = `
-    <div class="stat-cell"><span class="k">SECTORS CLEARED</span><span class="v">3 / 3</span></div>
+    <div class="stat-cell"><span class="k">SECTORS CLEARED</span><span class="v">${LEVELS.length} / ${LEVELS.length}</span></div>
     <div class="stat-cell"><span class="k">FINAL BUDGET LEFT</span><span class="v">${state.remainingMoves} / ${state.maxMoves}</span></div>
     <div class="stat-cell"><span class="k">FINAL REFUNDS</span><span class="v">+${state.refundsEarned}</span></div>
     <div class="stat-cell"><span class="k">COMBINED SURPLUS</span><span class="v">${totalBestMoves} MOVES</span></div>
@@ -2980,6 +2987,7 @@ if (typeof module !== "undefined" && module.exports) {
     AudioEngine,
     loadProgress,
     saveProgress,
+    formatProgressSummary,
     loadLevel,
     movePlayer,
     getLockedExitMessage,
