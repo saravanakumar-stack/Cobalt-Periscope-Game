@@ -605,6 +605,27 @@ body {
   font-family: var(--font-mono);
 }
 
+.title-footer-hint {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--silver-bright);
+  background: rgba(15, 34, 68, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.45);
+}
+
 /* ==================== LEVEL SELECT & INSTRUCTIONS ==================== */
 .levels-container,
 .instructions-container {

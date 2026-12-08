@@ -1461,6 +1461,17 @@ function syncTouchControlsVisibility() {
   }
 }
 
+function getPrimaryStartLabel() {
+  const doneCount = Object.keys(state.progress.completed || {}).length;
+  if (doneCount >= LEVELS.length) {
+    return `CONTINUE SECTOR ${state.progress.unlockedLevel} (ALL CLEARED)`;
+  }
+  if (state.progress.unlockedLevel > 1) {
+    return `CONTINUE MISSION • LEVEL ${state.progress.unlockedLevel}`;
+  }
+  return "START MISSION";
+}
+
 function formatProgressSummary() {
   const doneCount = Object.keys(state.progress.completed).length;
   return `Progress saved locally • ${doneCount}/${LEVELS.length} Sectors Completed • Highest Unlocked: Level ${state.progress.unlockedLevel}`;
@@ -1497,6 +1508,9 @@ function formatElapsedTime(seconds) {
 }
 
 function updateTitleProgressNote() {
+  if (dom.btnStartGame) {
+    dom.btnStartGame.innerHTML = `<span class="btn-icon">▶</span> ${getPrimaryStartLabel()}`;
+  }
   if (!dom.titleProgressNote) return;
   dom.titleProgressNote.textContent = formatProgressSummary();
 }
@@ -5006,6 +5020,7 @@ if (typeof module !== "undefined" && module.exports) {
     formatStarRating,
     calculateEfficiencyStars,
     computeAggregateStats,
+    getPrimaryStartLabel,
     formatProgressSummary,
     loadLevel,
     movePlayer,
