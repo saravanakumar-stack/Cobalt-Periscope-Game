@@ -1668,6 +1668,8 @@ function loadLevel(levelIndex) {
     scanPulse: Math.random() * Math.PI * 2,
     detectFlash: 0,
     detectNotified: false,
+    alertState: "patrol",
+    recoveryTimer: 0,
     trail: []
   }));
 
@@ -2627,6 +2629,27 @@ function isPlayerInSentryVision(sentry, px = state.player.renderX, py = state.pl
   return hasTileLineOfSight(sentry.x, sentry.y, px, py);
 }
 
+function updateSentryAlertState(sentry, spotted, dt) {
+  if (spotted) {
+    sentry.alertState = "alert";
+    sentry.recoveryTimer = 1.5;
+    sentry.detectFlash = Math.max(sentry.detectFlash || 0, 0.85);
+    if (!sentry.detectNotified) {
+      sentry.detectNotified = true;
+      spawnBurst(sentry.x + 0.5, sentry.y + 0.5, "#ffb020", 8, 2.0);
+    }
+    return;
+  }
+
+  sentry.detectNotified = false;
+  if (sentry.alertState === "alert" || sentry.alertState === "recovery") {
+    sentry.recoveryTimer = Math.max(0, (sentry.recoveryTimer || 0) - dt);
+    sentry.alertState = sentry.recoveryTimer > 0 ? "recovery" : "patrol";
+  } else {
+    sentry.alertState = "patrol";
+  }
+}
+
 function updateEnemyPatrols(dt) {
   state.sentries.forEach((sentry) => {
     sentry.scanPulse += dt * 4.8;
@@ -2634,15 +2657,7 @@ function updateEnemyPatrols(dt) {
       sentry.detectFlash = Math.max(0, sentry.detectFlash - dt * 1.8);
     }
     const spotted = isPlayerInSentryVision(sentry);
-    if (spotted) {
-      sentry.detectFlash = Math.max(sentry.detectFlash || 0, 0.85);
-      if (!sentry.detectNotified) {
-        sentry.detectNotified = true;
-        spawnBurst(sentry.x + 0.5, sentry.y + 0.5, "#ffb020", 8, 2.0);
-      }
-    } else {
-      sentry.detectNotified = false;
-    }
+    updateSentryAlertState(sentry, spotted, dt);
     if (sentry.waypoints.length < 2) return;
 
     const targetIdx = sentry.forward ? sentry.waypointIndex + 1 : sentry.waypointIndex - 1;
@@ -4595,6 +4610,7 @@ if (typeof module !== "undefined" && module.exports) {
     updateEnemyPatrols,
     hasTileLineOfSight,
     isPlayerInSentryVision,
+    updateSentryAlertState,
     checkCollisions,
     getHazardGraceRatio,
     updateMagneticTremors,

@@ -22,3 +22,22 @@ test("Task 49: isPlayerInSentryVision detects player in unobstructed forward con
   sentry.angle = 0; // Facing RIGHT into '#' at (4,4)
   assert.equal(game.isPlayerInSentryVision(sentry, 5, 4), false);
 });
+
+test("Task 50: updateSentryAlertState transitions patrol -> alert -> recovery -> patrol", () => {
+  game.state.screen = "game";
+  game.loadLevel(0);
+  const sentry = game.state.sentries[0];
+  assert.equal(sentry.alertState, "patrol");
+
+  game.updateSentryAlertState(sentry, true, 0.1);
+  assert.equal(sentry.alertState, "alert");
+  assert.equal(sentry.recoveryTimer, 1.5);
+
+  game.updateSentryAlertState(sentry, false, 0.5);
+  assert.equal(sentry.alertState, "recovery");
+  assert.ok(sentry.recoveryTimer > 0);
+
+  game.updateSentryAlertState(sentry, false, 1.2);
+  assert.equal(sentry.alertState, "patrol");
+  assert.equal(sentry.recoveryTimer, 0);
+});
