@@ -145,6 +145,7 @@ const LEVELS = [
     disruptionConfig: {
       enabled: true,
       interval: 12.0,
+      warningDuration: 2.2,
       duration: 2.4
     },
     tutorialText:
@@ -2865,6 +2866,7 @@ function updateLaserDisruptions(dt) {
   if (!cfg.enabled) return;
 
   if (state.laserDisrupted) {
+    state.disruptionWarning = false;
     state.disruptionRemaining -= dt;
     if (state.disruptionRemaining <= 0) {
       state.laserDisrupted = false;
@@ -2877,7 +2879,15 @@ function updateLaserDisruptions(dt) {
   }
 
   state.disruptionTimer -= dt;
+  const warnDur = cfg.warningDuration || Math.min(2.2, cfg.interval * 0.25);
+  if (!state.disruptionWarning && state.disruptionTimer <= warnDur && state.disruptionTimer > 0) {
+    state.disruptionWarning = true;
+    AudioEngine.tremorWarn();
+    showToast("CORE SURGE IMMINENT — STEP OFF VOLATILE BRIDGES!", "warn", 2.0);
+  }
+
   if (state.disruptionTimer <= 0) {
+    state.disruptionWarning = false;
     state.laserDisrupted = true;
     state.disruptionRemaining = cfg.duration;
     AudioEngine.disruption();
@@ -3045,6 +3055,9 @@ function getTremorStatusInfo() {
   if (state.tremorWarning) {
     return { phase: "warning", label: `WARNING (${state.tremorTimer.toFixed(1)}s)` };
   }
+  if (state.disruptionWarning) {
+    return { phase: "surge_warning", label: `SURGE IN ${state.disruptionTimer.toFixed(1)}s` };
+  }
   const extra = state.level.disruptionConfig.enabled
     ? ` | SURGE ${Math.ceil(state.disruptionTimer)}s`
     : "";
@@ -3139,7 +3152,7 @@ function updateHUD() {
     } else if (tremorInfo.phase === "shifted") {
       dom.hudTremor.classList.add("status-tremor");
       if (dom.hudTremorBox) dom.hudTremorBox.classList.add("hud-tremor-active");
-    } else if (tremorInfo.phase === "warning") {
+    } else if (tremorInfo.phase === "warning" || tremorInfo.phase === "surge_warning") {
       dom.hudTremor.classList.add("status-warn");
       if (dom.hudTremorBox) dom.hudTremorBox.classList.add("hud-tremor-warn");
     } else {
@@ -3515,6 +3528,15 @@ function renderGame() {
     sweepGrad.addColorStop(1, "rgba(181, 92, 255, 0)");
     ctx.fillStyle = sweepGrad;
     ctx.fillRect(0, sweepY - 25, w, 50);
+    ctx.restore();
+  }
+
+  if (state.disruptionWarning && !state.laserDisrupted) {
+    ctx.save();
+    const warnAlpha = isReducedMotionActive() ? 0.2 : 0.12 + Math.sin(state.time * 16) * 0.08;
+    ctx.strokeStyle = `rgba(255, 176, 32, ${warnAlpha})`;
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, w - 8, h - 8);
     ctx.restore();
   }
 

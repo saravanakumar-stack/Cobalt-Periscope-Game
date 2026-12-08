@@ -141,3 +141,18 @@ test("Task 56: getTremorStatusInfo reflects inactive, stable, warning, and shift
   assert.equal(game.getTremorStatusInfo().phase, "shifted");
   assert.ok(game.state.lastShiftedIds.length >= 1);
 });
+
+test("Task 57: Core Surge warns before disrupting and clears warning upon disruption", () => {
+  game.state.screen = "game";
+  game.loadLevel(2); // Level 3 has Core Surges
+  const cfg = game.state.level.disruptionConfig;
+  assert.equal(game.state.disruptionWarning, false);
+
+  game.updateLaserDisruptions(cfg.interval - 1.5);
+  assert.equal(game.state.disruptionWarning, true);
+  assert.equal(game.getTremorStatusInfo().phase, "surge_warning");
+
+  game.updateLaserDisruptions(1.6);
+  assert.equal(game.state.disruptionWarning, false);
+  assert.equal(game.state.laserDisrupted, true);
+});
