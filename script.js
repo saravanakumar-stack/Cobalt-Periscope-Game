@@ -209,6 +209,8 @@ const state = {
     stepGlow: 0
   },
   stepTrails: [],
+  blockedBump: null,
+  bumpToastCooldown: 0,
 
   periscopes: [],
   beamSegments: [],
@@ -1640,6 +1642,8 @@ function loadLevel(levelIndex) {
   state.fxParticles = [];
   state.floatingTexts = [];
   state.stepTrails = [];
+  state.blockedBump = null;
+  state.bumpToastCooldown = 0;
   state.hoverNodeId = null;
   state.toastTimer = 0;
   if (dom.canvasToast) {
@@ -1748,8 +1752,28 @@ function movePlayer(dx, dy) {
 
   if (!isTileWalkable(targetX, targetY)) {
     AudioEngine.wallBump();
+    state.blockedBump = { x: targetX, y: targetY, dx, dy, timer: 0.28, duration: 0.28 };
+    if (!isReducedMotionActive()) {
+      state.player.renderX = state.player.x + dx * 0.14;
+      state.player.renderY = state.player.y + dy * 0.14;
+    }
     spawnBurst(targetX + 0.5, targetY + 0.5, "#94a3b8", 7, 1.8);
-    return;
+    if (state.bumpToastCooldown <= 0) {
+      const blockedTile = state.grid[targetY]?.[targetX];
+      const msg =
+        blockedTile === TILE_CRYSTAL
+          ? "Path blocked by Cobalt Crystal cluster."
+          : blockedTile === TILE_MIRROR_FWD || blockedTile === TILE_MIRROR_BACK
+            ? "Cannot step onto Crystal Reflector mount."
+            : blockedTile === TILE_RECEPTOR
+              ? "Exit Receptor [R] pedestal — aim laser onto it."
+              : state.periscopes.some((p) => p.x === targetX && p.y === targetY)
+                ? "Periscope pedestal occupies that tile."
+                : "Path blocked by mine bulkhead.";
+      showToast(msg, "warn", 1.4);
+      state.bumpToastCooldown = 2.2;
+    }
+    return false;
   }
 
   const tile = state.grid[targetY][targetX];
@@ -2805,6 +2829,13 @@ function updateGame(dt) {
   for (let i = state.stepTrails.length - 1; i >= 0; i--) {
     state.stepTrails[i].life -= dt;
     if (state.stepTrails[i].life <= 0) state.stepTrails.splice(i, 1);
+  }
+  if (state.bumpToastCooldown > 0) {
+    state.bumpToastCooldown = Math.max(0, state.bumpToastCooldown - dt);
+  }
+  if (state.blockedBump) {
+    state.blockedBump.timer -= dt;
+    if (state.blockedBump.timer <= 0) state.blockedBump = null;
   }
 
   // Smooth prism stalk rotation & motion trail decay
@@ -3988,6 +4019,17 @@ function renderPlayer(ctx, ts) {
       ctx.stroke();
       ctx.restore();
     });
+  }
+
+  // Blocked obstacle tile highlight pulse
+  if (state.blockedBump && state.blockedBump.timer > 0) {
+    const b = state.blockedBump;
+    const alpha = Math.max(0, b.timer / b.duration);
+    ctx.save();
+    ctx.strokeStyle = `rgba(255, 176, 32, ${alpha * 0.9})`;
+    ctx.lineWidth = 2.4;
+    ctx.strokeRect(b.x * ts + 2, b.y * ts + 2, ts - 4, ts - 4);
+    ctx.restore();
   }
 
   const cx = (state.player.renderX + 0.5) * ts;

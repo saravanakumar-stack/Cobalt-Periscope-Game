@@ -20,3 +20,17 @@ test("Task 39: Successful movement records bounded stepTrails and preserves move
   game.movePlayer(1, 0);
   assert.ok(game.state.stepTrails.length <= 4);
 });
+
+test("Task 40: Blocked movement triggers blockedBump feedback and cooldown throttling without costing moves", () => {
+  game.state.screen = "game";
+  game.loadLevel(0);
+  const initialMoves = game.state.remainingMoves;
+
+  const moved = game.movePlayer(-1, 0); // Wall at (0,4)
+  assert.equal(moved, false);
+  assert.equal(game.state.remainingMoves, initialMoves);
+  assert.ok(game.state.blockedBump);
+  assert.equal(game.state.blockedBump.x, 0);
+  assert.equal(game.state.blockedBump.dx, -1);
+  assert.ok(game.state.bumpToastCooldown > 0);
+});
