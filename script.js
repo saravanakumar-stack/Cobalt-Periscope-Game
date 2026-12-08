@@ -530,6 +530,7 @@ function cacheDom() {
   dom.btnPauseResume = document.getElementById("btn-pause-resume");
   dom.btnPauseRestart = document.getElementById("btn-pause-restart");
   dom.btnPauseSettings = document.getElementById("btn-pause-settings");
+  dom.btnPauseShortcuts = document.getElementById("btn-pause-shortcuts");
   dom.btnPauseInstructions = document.getElementById("btn-pause-instructions");
   dom.btnPauseMenu = document.getElementById("btn-pause-menu");
 
@@ -558,6 +559,10 @@ function cacheDom() {
   dom.confirmMessage = document.getElementById("confirm-message");
   dom.btnConfirmAccept = document.getElementById("btn-confirm-accept");
   dom.btnConfirmCancel = document.getElementById("btn-confirm-cancel");
+
+  dom.modalShortcuts = document.getElementById("modal-shortcuts");
+  dom.shortcutsList = document.getElementById("shortcuts-list");
+  dom.btnShortcutsClose = document.getElementById("btn-shortcuts-close");
 }
 
 // ----------------------------------------------------------------------------
@@ -913,6 +918,14 @@ function bindUIEvents() {
     });
   }
 
+  if (dom.btnPauseShortcuts) {
+    dom.btnPauseShortcuts.addEventListener("click", () => {
+      AudioEngine.click();
+      dom.modalPause.classList.add("hidden");
+      toggleShortcutsModal(true);
+    });
+  }
+
   dom.btnPauseInstructions.addEventListener("click", () => {
     AudioEngine.click();
     dom.modalPause.classList.add("hidden");
@@ -1062,6 +1075,13 @@ function bindUIEvents() {
   bindDpad(dom.dpadLeft, -1, 0);
   bindDpad(dom.dpadRight, 1, 0);
 
+  if (dom.btnShortcutsClose) {
+    dom.btnShortcutsClose.addEventListener("click", () => {
+      AudioEngine.click();
+      toggleShortcutsModal(false);
+    });
+  }
+
   if (dom.btnTouchDir) {
     dom.btnTouchDir.addEventListener("click", () => {
       AudioEngine.click();
@@ -1081,7 +1101,8 @@ function isAnyModalOpen() {
     isModalOpen(dom.modalComplete) ||
     isModalOpen(dom.modalGameOver) ||
     isModalOpen(dom.modalVictory) ||
-    isModalOpen(dom.modalConfirm)
+    isModalOpen(dom.modalConfirm) ||
+    isModalOpen(dom.modalShortcuts)
   );
 }
 
@@ -1149,6 +1170,20 @@ function handleKeyDown(e) {
         openModal(dom.modalPause);
       }
     }
+    return;
+  }
+
+  if (isModalOpen(dom.modalShortcuts)) {
+    if ((key === "escape" || key === "?") && !e.repeat) {
+      e.preventDefault();
+      toggleShortcutsModal(false);
+    }
+    return;
+  }
+
+  if (key === "?" && !e.repeat && !isAnyModalOpen()) {
+    e.preventDefault();
+    toggleShortcutsModal(true);
     return;
   }
 
@@ -1303,6 +1338,7 @@ function showScreen(name) {
   state.screen = name;
   if (dom.modalSettings) dom.modalSettings.classList.add("hidden");
   if (dom.modalConfirm) dom.modalConfirm.classList.add("hidden");
+  if (dom.modalShortcuts) dom.modalShortcuts.classList.add("hidden");
   if (dom.screens) {
     Object.entries(dom.screens).forEach(([key, el]) => {
       if (!el) return;
@@ -1411,9 +1447,83 @@ function getActiveModal() {
     dom.modalComplete,
     dom.modalGameOver,
     dom.modalVictory,
-    dom.modalConfirm
+    dom.modalConfirm,
+    dom.modalShortcuts
   ];
   return modals.find((m) => isModalOpen(m)) || null;
+}
+
+function getKeyboardShortcutList() {
+  return [
+    {
+      group: "MOVEMENT & SAFETY",
+      items: [
+        { keys: "WASD / Arrow Keys", action: "Move operator 1 tile" },
+        { keys: "Z / Backspace", action: "Undo last eligible move or prism turn" }
+      ]
+    },
+    {
+      group: "PRISM OPTICS",
+      items: [
+        { keys: "1 – 4 / E", action: "Rotate periscope CW (+90°)" },
+        { keys: "Shift+1–4 / Q", action: "Rotate periscope CCW (-90°)" },
+        { keys: "F / Mid-Click", action: "Flip selected periscope 180°" }
+      ]
+    },
+    {
+      group: "SYSTEM & ACCESSIBILITY",
+      items: [
+        { keys: "P / Escape", action: "Pause / resume mission" },
+        { keys: "R", action: "Restart current sector" },
+        { keys: "M", action: "Toggle audio mute" },
+        { keys: "?", action: "Open / close keyboard shortcuts" }
+      ]
+    }
+  ];
+}
+
+function renderShortcutsModal() {
+  if (!dom.shortcutsList) return;
+  const groups = getKeyboardShortcutList();
+  dom.shortcutsList.innerHTML = groups
+    .map(
+      (g) => `
+      <div class="shortcuts-group-card" role="listitem">
+        <h3>${g.group}</h3>
+        ${g.items
+          .map(
+            (item) =>
+              `<div class="controls-ref-row"><span>${item.action}</span><span class="mono">${item.keys}</span></div>`
+          )
+          .join("")}
+      </div>`
+    )
+    .join("");
+}
+
+function toggleShortcutsModal(forceOpen = null) {
+  const open = forceOpen !== null ? Boolean(forceOpen) : !isModalOpen(dom.modalShortcuts);
+  if (open) {
+    state.shortcutsOpenedFromPause = state.screen === "game" && state.paused && !state.ended;
+    if (state.screen === "game" && !state.paused && !state.ended) {
+      state.paused = true;
+    }
+    renderShortcutsModal();
+    openModal(dom.modalShortcuts);
+    announceStatus("Keyboard shortcuts dialog opened.");
+  } else {
+    closeModal(dom.modalShortcuts);
+    if (state.screen === "game" && !state.ended) {
+      if (state.shortcutsOpenedFromPause) {
+        renderPauseSummary();
+        openModal(dom.modalPause);
+      } else {
+        state.paused = false;
+      }
+    }
+    state.shortcutsOpenedFromPause = false;
+  }
+  return open;
 }
 
 function openModal(modalEl) {
@@ -1468,6 +1578,7 @@ function hideAllGameplayModals() {
   dom.modalGameOver.classList.add("hidden");
   dom.modalVictory.classList.add("hidden");
   if (dom.modalConfirm) dom.modalConfirm.classList.add("hidden");
+  if (dom.modalShortcuts) dom.modalShortcuts.classList.add("hidden");
   state.confirmAction = null;
   state.confirmCancelAction = null;
   state.lastFocusedElement = null;
@@ -2011,6 +2122,13 @@ function initAmbientParticles() {
 
 function toggleTouchRotateDir() {
   state.touchRotateDir = state.touchRotateDir === -1 ? 1 : -1;
+  if (dom.btnShortcutsClose) {
+    dom.btnShortcutsClose.addEventListener("click", () => {
+      AudioEngine.click();
+      toggleShortcutsModal(false);
+    });
+  }
+
   if (dom.btnTouchDir) {
     const isCcw = state.touchRotateDir === -1;
     dom.btnTouchDir.textContent = isCcw ? "DIR: CCW ↺" : "DIR: CW ↻";
@@ -5419,6 +5537,8 @@ if (typeof module !== "undefined" && module.exports) {
     openModal,
     closeModal,
     getPauseSummaryData,
+    getKeyboardShortcutList,
+    toggleShortcutsModal,
     trapModalTabFocus,
     handleKeyDown,
     navigateBackFromMenuScreen,

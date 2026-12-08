@@ -169,3 +169,14 @@ test("Task 93: Universal :focus-visible rings cover controls, cards, sliders, an
   assert.match(css, /\.btn-danger:focus-visible/);
   assert.match(css, /\.level-card:focus-within/);
 });
+
+test("Task 94: Accessible keyboard shortcut reference provides structured bindings and ? modal toggle", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  assert.match(html, /id="modal-shortcuts"[^>]*role="dialog"/);
+  assert.match(html, /id="btn-pause-shortcuts"/);
+
+  const groups = game.getKeyboardShortcutList();
+  assert.equal(groups.length, 3);
+  assert.ok(groups.some((g) => g.items.some((i) => i.keys.includes("?"))));
+  assert.ok(groups.some((g) => g.items.some((i) => i.keys.includes("WASD"))));
+});

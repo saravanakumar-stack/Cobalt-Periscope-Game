@@ -946,6 +946,21 @@ kbd {
   border-bottom: none;
 }
 
+.shortcuts-group-card {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: rgba(5, 14, 32, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+}
+
+.shortcuts-group-card h3 {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  color: var(--cobalt-bright);
+  margin-bottom: 6px;
+}
+
 /* ==================== MODERN GAME HUD & ANIMATED PROGRESS BARS ==================== */
 .game-hud {
   display: flex;

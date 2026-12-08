@@ -94,7 +94,7 @@
           Progress saved locally &bull; Level 1 ready
         </div>
         <div class="title-footer-hint">
-          Desktop: <kbd>WASD</kbd>/<kbd>Arrows</kbd> Move &bull; <kbd>1</kbd>–<kbd>4</kbd> Rotate &bull; <kbd>M</kbd> Mute
+          Desktop: <kbd>WASD</kbd>/<kbd>Arrows</kbd> Move &bull; <kbd>1</kbd>–<kbd>4</kbd> Rotate &bull; <kbd>?</kbd> Shortcuts
         </div>
       </div>
     </section>
@@ -435,6 +435,7 @@
           <button id="btn-pause-resume" class="btn btn-primary btn-glow" type="button">RESUME MISSION</button>
           <button id="btn-pause-restart" class="btn btn-secondary" type="button">RESTART LEVEL</button>
           <button id="btn-pause-settings" class="btn btn-ghost" type="button">SETTINGS</button>
+          <button id="btn-pause-shortcuts" class="btn btn-ghost" type="button">SHORTCUTS (?)</button>
           <button id="btn-pause-instructions" class="btn btn-ghost" type="button">HOW TO PLAY</button>
           <button id="btn-pause-menu" class="btn btn-ghost" type="button">MAIN MENU</button>
         </div>
@@ -525,6 +526,25 @@
         <div class="modal-actions">
           <button id="btn-confirm-accept" class="btn btn-danger" type="button">CONFIRM</button>
           <button id="btn-confirm-cancel" class="btn btn-secondary" type="button">CANCEL</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Accessible Keyboard Shortcuts Modal -->
+    <div id="modal-shortcuts" class="modal-backdrop hidden" role="dialog" aria-modal="true"
+      aria-labelledby="shortcuts-title" aria-describedby="shortcuts-desc">
+      <div class="modal-card panel tech-frame">
+        <span class="corner tl" aria-hidden="true"></span>
+        <span class="corner tr" aria-hidden="true"></span>
+        <span class="corner bl" aria-hidden="true"></span>
+        <span class="corner br" aria-hidden="true"></span>
+
+        <div class="sector-badge"><span class="badge-pulse"></span>KEYBINDING MATRIX</div>
+        <h2 id="shortcuts-title">KEYBOARD SHORTCUTS</h2>
+        <p id="shortcuts-desc" class="modal-desc">Press <kbd>?</kbd> anytime to view or close this quick reference.</p>
+        <div id="shortcuts-list" class="settings-list" role="list"></div>
+        <div class="modal-actions">
+          <button id="btn-shortcuts-close" class="btn btn-primary btn-glow" type="button">CLOSE</button>
         </div>
       </div>
     </div>
