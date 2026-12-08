@@ -3316,8 +3316,9 @@ function updateGame(dt) {
     }
   }
 
-  // Emit continuous shimmering sparks when lasers strike crystals / crystal mirrors
+  // Emit continuous shimmering sparks when lasers strike crystals / crystal mirrors & along beams
   emitCrystalLaserParticles();
+  emitBeamPathParticles();
 
   updateParticles(dt);
 
@@ -3334,6 +3335,28 @@ function updateGame(dt) {
   } else if (dom.hudTimer) {
     dom.hudTimer.textContent = formatElapsedTime(state.elapsedTime);
   }
+}
+
+function emitBeamPathParticles(forceChance = 0.28) {
+  if (state.laserDisrupted || !areEnvironmentalParticlesEnabled()) return 0;
+  if (state.beamSegments.length === 0 || state.fxParticles.length >= 140) return 0;
+  if (Math.random() >= forceChance) return 0;
+
+  const seg = state.beamSegments[Math.floor(Math.random() * state.beamSegments.length)];
+  const t = Math.random();
+  const px = seg.x1 + (seg.x2 - seg.x1) * t;
+  const py = seg.y1 + (seg.y2 - seg.y1) * t;
+  state.fxParticles.push({
+    x: px,
+    y: py,
+    vx: (Math.random() - 0.5) * 0.45,
+    vy: (Math.random() - 0.5) * 0.45,
+    color: seg.powerLevel >= 3 ? "#5effd6" : "#7af5ff",
+    size: 1.2 + Math.random() * 1.4,
+    life: 0.28 + Math.random() * 0.22,
+    maxLife: 0.5
+  });
+  return 1;
 }
 
 function emitCrystalLaserParticles() {
@@ -4903,6 +4926,7 @@ if (typeof module !== "undefined" && module.exports) {
     showScreen,
     renderBackgroundDepth,
     renderPeriscopeNode,
+    emitBeamPathParticles,
     updateHUD
   };
 }
