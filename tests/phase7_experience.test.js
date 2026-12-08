@@ -78,3 +78,26 @@ test("Task 43: Player damageFlash triggers on hazard warning and failure and dec
   game.stepPlayerAnimations(0.25);
   assert.ok(game.state.damageFlash < 1 && game.state.damageFlash > 0);
 });
+
+test("Task 44: saveCheckpoint captures safe snapshots on Exact-Match refund and rejects unlit hazard tiles", () => {
+  game.state.screen = "game";
+  game.loadLevel(0);
+  assert.equal(game.state.checkpoint, null);
+
+  // Moving onto lit M at (3,2) in Level 1 triggers checkpoint
+  game.setPrismDirection("P1", 1);
+  game.movePlayer(1, 0);
+  game.movePlayer(0, -1);
+  game.movePlayer(0, -1);
+  game.movePlayer(1, 0);
+  assert.ok(game.state.checkpoint);
+  assert.equal(game.state.checkpoint.playerX, 3);
+  assert.equal(game.state.checkpoint.playerY, 2);
+  assert.equal(game.state.checkpoint.reason, "Exact-Match Pad");
+
+  // Standing on unlit hazard must not save a checkpoint
+  game.state.player.x = 4;
+  game.state.player.y = 2;
+  game.setPrismDirection("P1", 2);
+  assert.equal(game.saveCheckpoint("Unsafe"), false);
+});

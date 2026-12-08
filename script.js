@@ -215,6 +215,7 @@ const state = {
   blockedBump: null,
   bumpToastCooldown: 0,
   damageFlash: 0,
+  checkpoint: null,
 
   periscopes: [],
   beamSegments: [],
@@ -1652,6 +1653,7 @@ function loadLevel(levelIndex) {
   state.blockedBump = null;
   state.bumpToastCooldown = 0;
   state.damageFlash = 0;
+  state.checkpoint = null;
   state.hoverNodeId = null;
   state.toastTimer = 0;
   if (dom.canvasToast) {
@@ -1971,6 +1973,36 @@ function isTileWalkable(x, y) {
 // ----------------------------------------------------------------------------
 // 4. MOVE BUDGET MANAGEMENT
 // ----------------------------------------------------------------------------
+function saveCheckpoint(reason = "Safe Pad") {
+  if (!state.level || state.ended) return false;
+  const tile = state.grid[state.player.y]?.[state.player.x];
+  const lit = state.illuminatedTiles.has(`${state.player.x},${state.player.y}`) && !state.laserDisrupted;
+  if (tile === TILE_HAZARD && !lit) return false;
+
+  state.checkpoint = {
+    levelId: state.level.id,
+    reason,
+    playerX: state.player.x,
+    playerY: state.player.y,
+    facing: state.player.facing,
+    periscopeDirs: state.periscopes.map((p) => ({ id: p.id, dir: p.dir })),
+    remainingMoves: Math.max(1, state.remainingMoves),
+    movesTaken: state.movesTaken,
+    refundsEarned: state.refundsEarned,
+    prismRotations: state.prismRotations,
+    elapsedTime: state.elapsedTime,
+    consumedMatchTiles: Array.from(state.consumedMatchTiles),
+    sentries: state.sentries.map((s) => ({
+      id: s.id,
+      x: s.x,
+      y: s.y,
+      waypointIndex: s.waypointIndex,
+      forward: s.forward
+    }))
+  };
+  return true;
+}
+
 function manageMoveBudget(x, y, tile, isIlluminated) {
   const key = `${x},${y}`;
   state.remainingMoves -= 1;
@@ -1999,7 +2031,8 @@ function manageMoveBudget(x, y, tile, isIlluminated) {
       void dom.hudMoves.offsetWidth;
       dom.hudMoves.classList.add("hud-refund-flash");
     }
-    showToast("EXACT MATCH! Step cost refunded (+1 Move).", "info", 1.8);
+    showToast("EXACT MATCH! Step cost refunded (+1 Move) • Checkpoint saved.", "info", 1.8);
+    saveCheckpoint("Exact-Match Pad");
   } else {
     AudioEngine.step();
   }
@@ -2049,6 +2082,7 @@ function applyPrismOrientation(node, nextDir, trailSign = 1) {
   const newLinkedCount = state.periscopes.filter((p) => p.linked).length;
   if (!prevReceptor && state.receptorPowered) {
     AudioEngine.linkBeam();
+    saveCheckpoint("Exit Receptor Energized");
     showToast("EXIT RECEPTOR [R] ENERGIZED — EXIT UNLOCKED!", "info", 2.5);
   } else if (newLinkedCount > prevLinkedCount) {
     AudioEngine.linkBeam();
@@ -4246,6 +4280,7 @@ if (typeof module !== "undefined" && module.exports) {
     getLockedExitMessage,
     isTileWalkable,
     manageMoveBudget,
+    saveCheckpoint,
     normalizeDirection,
     setPrismDirection,
     rotatePrism,
