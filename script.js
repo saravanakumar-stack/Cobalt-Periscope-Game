@@ -864,6 +864,23 @@ function isTextInputTarget(target) {
   return false;
 }
 
+function navigateBackFromMenuScreen() {
+  if (state.screen === "levels") {
+    AudioEngine.click();
+    showScreen("title");
+    return true;
+  }
+  if (state.screen === "instructions") {
+    AudioEngine.click();
+    showScreen(instructionsReturnScreen);
+    if (instructionsReturnScreen === "game" && state.paused) {
+      openModal(dom.modalPause);
+    }
+    return true;
+  }
+  return false;
+}
+
 function handleKeyDown(e) {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (isTextInputTarget(e.target)) return;
@@ -895,7 +912,14 @@ function handleKeyDown(e) {
     return;
   }
 
-  if (state.screen !== "game") return;
+  if (state.screen !== "game") {
+    if (key === "escape" && !e.repeat) {
+      if (navigateBackFromMenuScreen()) {
+        e.preventDefault();
+      }
+    }
+    return;
+  }
 
   if (key === "escape" || key === "p") {
     if (!state.ended && !e.repeat) {
@@ -1015,14 +1039,22 @@ function pointerEventToTile(e) {
 // ----------------------------------------------------------------------------
 function showScreen(name) {
   state.screen = name;
-  Object.entries(dom.screens).forEach(([key, el]) => {
-    el.classList.toggle("active", key === name);
-  });
+  if (dom.screens) {
+    Object.entries(dom.screens).forEach(([key, el]) => {
+      if (el) el.classList.toggle("active", key === name);
+    });
+  }
   if (dom.menuBgCanvas) {
     dom.menuBgCanvas.style.display = name === "game" ? "none" : "block";
   }
   if (name === "game") {
     resizeCanvas();
+  } else if (name === "levels" && dom.btnLevelsBack && typeof dom.btnLevelsBack.focus === "function") {
+    dom.btnLevelsBack.focus();
+  } else if (name === "instructions" && dom.btnInstructionsBack && typeof dom.btnInstructionsBack.focus === "function") {
+    dom.btnInstructionsBack.focus();
+  } else if (name === "title" && dom.btnStartGame && typeof dom.btnStartGame.focus === "function") {
+    dom.btnStartGame.focus();
   }
 }
 
@@ -3599,6 +3631,8 @@ if (typeof module !== "undefined" && module.exports) {
     closeModal,
     trapModalTabFocus,
     handleKeyDown,
+    navigateBackFromMenuScreen,
+    showScreen,
     updateHUD
   };
 }

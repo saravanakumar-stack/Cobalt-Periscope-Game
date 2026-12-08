@@ -482,3 +482,25 @@ test("openModal, closeModal, and trapModalTabFocus manage focus inside modals", 
     global.document = origDoc;
   }
 });
+
+test("Escape navigates back cleanly from Level Select and Instructions screens", () => {
+  const makeEsc = () => ({
+    key: "Escape",
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    repeat: false,
+    target: null,
+    preventDefault() {}
+  });
+
+  game.showScreen("levels");
+  assert.equal(game.state.screen, "levels");
+  game.handleKeyDown(makeEsc());
+  assert.equal(game.state.screen, "title");
+
+  game.showScreen("instructions");
+  assert.equal(game.state.screen, "instructions");
+  game.handleKeyDown(makeEsc());
+  assert.equal(game.state.screen, "title");
+});
