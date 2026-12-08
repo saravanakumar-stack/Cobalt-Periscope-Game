@@ -447,6 +447,7 @@ const dom = {};
 
 function cacheDom() {
   dom.appShell = document.getElementById("app");
+  dom.srAnnouncer = document.getElementById("sr-announcer");
   dom.screens = {
     title: document.getElementById("screen-title"),
     levels: document.getElementById("screen-levels"),
@@ -1785,6 +1786,18 @@ function renderLevelSelectCards() {
   });
 }
 
+function announceStatus(message, politeness = "polite") {
+  const clean = typeof message === "string" ? message.trim() : "";
+  if (!clean) return "";
+  const level = politeness === "assertive" ? "assertive" : "polite";
+  state.lastSrAnnouncement = { message: clean, politeness: level };
+  if (dom.srAnnouncer) {
+    dom.srAnnouncer.setAttribute("aria-live", level);
+    dom.srAnnouncer.textContent = clean;
+  }
+  return clean;
+}
+
 function getToastPriority(variant) {
   if (variant === "danger") return 2;
   if (variant === "warn") return 1;
@@ -1800,6 +1813,7 @@ function showToast(msg, variant = "info", duration = 2.4, priority = null) {
   state.toastPriority = nextPriority;
   state.toastTimer = duration;
   state.lastNotification = { msg, variant, priority: nextPriority };
+  announceStatus(msg, variant === "danger" ? "assertive" : "polite");
 
   if (!dom.canvasToast) return true;
   dom.canvasToast.textContent = msg;
@@ -5409,6 +5423,7 @@ if (typeof module !== "undefined" && module.exports) {
     handleKeyDown,
     navigateBackFromMenuScreen,
     showScreen,
+    announceStatus,
     syncSoundUI,
     syncSettingsUI,
     handleViewportResize,

@@ -128,3 +128,34 @@ test("Task 91: Screen reader labels cover HUD, settings toggles, volume slider, 
     game.state.progress.volume = 0.8;
   }
 });
+
+test("Task 92: Live status announcements update #sr-announcer and integrate with showToast", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const css = fs.readFileSync(path.join(__dirname, "..", "style.css"), "utf8");
+  assert.match(html, /id="sr-announcer"[^>]*aria-live="polite"/);
+  assert.match(css, /\.sr-only\s*\{/);
+
+  const attrs = {};
+  const origAnnouncer = game.dom.srAnnouncer;
+  try {
+    game.dom.srAnnouncer = {
+      textContent: "",
+      setAttribute(k, v) {
+        attrs[k] = v;
+      }
+    };
+    game.state.toastTimer = 0;
+    game.state.toastPriority = 0;
+    game.showToast("Hazard corridor destabilized!", "danger", 2);
+    assert.equal(attrs["aria-live"], "assertive");
+    assert.equal(game.dom.srAnnouncer.textContent, "Hazard corridor destabilized!");
+
+    game.announceStatus("Sector 2 optics calibrated.", "polite");
+    assert.equal(attrs["aria-live"], "polite");
+    assert.equal(game.state.lastSrAnnouncement.message, "Sector 2 optics calibrated.");
+  } finally {
+    game.dom.srAnnouncer = origAnnouncer;
+    game.state.toastTimer = 0;
+    game.state.toastPriority = 0;
+  }
+});
