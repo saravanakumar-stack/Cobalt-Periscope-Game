@@ -97,3 +97,20 @@ test("Task 63: renderTile draws active and inactive receptor glow rings safely",
   assert.ok(ctx.calls.includes("fill"));
   assert.ok(ctx.calls.includes("stroke"));
 });
+
+test("Task 64: stepTileTransitions smoothly interpolates tile illumination blend and snaps under reduced motion", () => {
+  game.state.screen = "game";
+  game.loadLevel(0);
+  game.state.progress.reducedMotion = false;
+  assert.equal(game.state.tileTransitions.get("4,2"), 0);
+
+  game.setPrismDirection("P1", 1); // Illuminate (4,2)
+  game.stepTileTransitions(0.04);
+  const mid = game.state.tileTransitions.get("4,2");
+  assert.ok(mid > 0 && mid < 1);
+
+  game.state.progress.reducedMotion = true;
+  game.stepTileTransitions(0.016);
+  assert.equal(game.state.tileTransitions.get("4,2"), 1);
+  game.state.progress.reducedMotion = false;
+});

@@ -227,6 +227,7 @@ const state = {
   beamIntersections: [],
   hasComputedInitialBeams: false,
   illuminatedTiles: new Set(),
+  tileTransitions: new Map(),
   consumedMatchTiles: new Set(),
 
   sentries: [],
@@ -1720,6 +1721,7 @@ function loadLevel(levelIndex) {
 
   state.consumedMatchTiles = new Set();
   state.illuminatedTiles = new Set();
+  state.tileTransitions = new Map();
   state.beamSegments = [];
   state.beamReflections = [];
   state.beamIntersections = [];
@@ -1771,6 +1773,7 @@ function loadLevel(levelIndex) {
   buildHudPrismChips();
   buildTouchPrismButtons();
   calculatePeriscopeBeams();
+  seedTileTransitions();
   validatePuzzleState(true);
   resizeCanvas();
   updateHUD();
@@ -2232,6 +2235,7 @@ function recoverFromCheckpoint() {
 
   hideAllGameplayModals();
   calculatePeriscopeBeams();
+  seedTileTransitions();
   validatePuzzleState(true);
   updateHUD();
   showToast(`Checkpoint restored (${cp.reason})!`, "info", 2.0);
@@ -3291,8 +3295,33 @@ function stepPlayerAnimations(dt) {
   }
 }
 
+function seedTileTransitions() {
+  state.tileTransitions.clear();
+  for (let y = 0; y < state.rows; y++) {
+    for (let x = 0; x < state.cols; x++) {
+      const ch = state.grid[y][x];
+      if (ch === TILE_HAZARD || ch === TILE_MATCH) {
+        const key = `${x},${y}`;
+        state.tileTransitions.set(key, state.illuminatedTiles.has(key) ? 1 : 0);
+      }
+    }
+  }
+}
+
+function stepTileTransitions(dt) {
+  const safeDt = Math.max(0, Number(dt) || 0);
+  const reduced = isReducedMotionActive();
+  const rate = reduced ? 1 : Math.min(1, safeDt * 10);
+  state.tileTransitions.forEach((cur, key) => {
+    const target = state.illuminatedTiles.has(key) && !state.laserDisrupted ? 1 : 0;
+    const next = cur + (target - cur) * rate;
+    state.tileTransitions.set(key, Math.abs(target - next) < 0.01 ? target : next);
+  });
+}
+
 function updateGame(dt) {
   stepPlayerAnimations(dt);
+  stepTileTransitions(dt);
 
   for (let i = state.stepTrails.length - 1; i >= 0; i--) {
     state.stepTrails[i].life -= dt;
@@ -3863,6 +3892,12 @@ function renderTile(ctx, x, y, ts) {
       ctx.textAlign = "left";
       ctx.textBaseline = "top";
       ctx.fillText(indicator.label, px + ts * 0.09, py + ts * 0.09);
+
+      const blend = state.tileTransitions.get(key);
+      if (typeof blend === "number" && blend > 0.02 && blend < 0.98) {
+        ctx.fillStyle = `rgba(224, 248, 255, ${(1 - blend) * 0.28})`;
+        ctx.fillRect(px + 2, py + 2, ts - 4, ts - 4);
+      }
     } else {
       // Dangerous Unstabilized or Recovering-Grace Hazard Corridor
       const isRecovering = hazardState === "recovering";
@@ -4914,6 +4949,7 @@ if (typeof module !== "undefined" && module.exports) {
     rotatePrism,
     stepPrismAnimations,
     stepPlayerAnimations,
+    stepTileTransitions,
     calculatePeriscopeBeams,
     findBeamIntersections,
     traceBeamFromNode,
