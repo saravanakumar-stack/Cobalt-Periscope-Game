@@ -1572,6 +1572,7 @@ function loadLevel(levelIndex) {
     dir: p.dir,
     visualAngle: p.dir * (Math.PI / 2),
     rotTrail: 0,
+    rotAnimProgress: 0,
     emitter: Boolean(p.emitter),
     linked: Boolean(p.emitter),
     pulse: 0
@@ -1877,6 +1878,7 @@ function applyPrismOrientation(node, nextDir, trailSign = 1) {
   node.dir = nextDir;
   node.pulse = 1.0;
   node.rotTrail = trailSign;
+  node.rotAnimProgress = 1.0;
   state.prismRotations += 1;
   state.lastShiftedIds = state.lastShiftedIds.filter((id) => id !== node.id);
 
@@ -2535,6 +2537,22 @@ function renderMenuBackdrop(dt) {
   }
 }
 
+function stepPrismAnimations(dt) {
+  const safeDt = Math.max(0, Number(dt) || 0);
+  const reduced = isReducedMotionActive();
+  state.periscopes.forEach((p) => {
+    const targetAngle = p.dir * (Math.PI / 2);
+    let diff = targetAngle - p.visualAngle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    p.visualAngle += diff * (reduced ? 1 : Math.min(1, safeDt * 18));
+    p.pulse = Math.max(0, p.pulse - safeDt * 2.4);
+    p.rotAnimProgress = reduced ? 0 : Math.max(0, (p.rotAnimProgress || 0) - safeDt * 4.2);
+    p.rotTrail *= Math.pow(0.03, safeDt);
+    if (Math.abs(p.rotTrail) < 0.02) p.rotTrail = 0;
+  });
+}
+
 function updateGame(dt) {
   // Smooth player interpolation (instant snap under Reduced Motion)
   const lerpRate = isReducedMotionActive() ? 1 : Math.min(1, dt * 18);
@@ -2543,16 +2561,7 @@ function updateGame(dt) {
   state.player.stepGlow = Math.max(0, state.player.stepGlow - dt * 3);
 
   // Smooth prism stalk rotation & motion trail decay
-  state.periscopes.forEach((p) => {
-    const targetAngle = p.dir * (Math.PI / 2);
-    let diff = targetAngle - p.visualAngle;
-    while (diff > Math.PI) diff -= Math.PI * 2;
-    while (diff < -Math.PI) diff += Math.PI * 2;
-    p.visualAngle += diff * (isReducedMotionActive() ? 1 : Math.min(1, dt * 18));
-    p.pulse = Math.max(0, p.pulse - dt * 2.4);
-    p.rotTrail *= Math.pow(0.03, dt);
-    if (Math.abs(p.rotTrail) < 0.02) p.rotTrail = 0;
-  });
+  stepPrismAnimations(dt);
 
   if (state.toastTimer > 0) {
     state.toastTimer -= dt;
@@ -3451,15 +3460,24 @@ function renderPeriscopeNode(ctx, node, ts) {
 
   ctx.save();
 
-  // Rotational motion blur trail when rotating
-  if (Math.abs(node.rotTrail) > 0.02) {
-    ctx.strokeStyle = `rgba(0, 216, 255, ${Math.min(0.85, Math.abs(node.rotTrail) * 0.85)})`;
+  // Rotational motion blur trail & calibration ring when rotating
+  if (Math.abs(node.rotTrail) > 0.02 || (node.rotAnimProgress || 0) > 0.02) {
+    const trailAlpha = Math.min(0.85, Math.max(Math.abs(node.rotTrail), node.rotAnimProgress || 0) * 0.85);
+    ctx.strokeStyle = `rgba(0, 216, 255, ${trailAlpha})`;
     ctx.lineWidth = Math.max(2.5, ts * 0.08);
     ctx.beginPath();
     const baseAng = node.visualAngle - Math.PI / 2;
-    const sweep = -node.rotTrail * 0.9;
+    const sweep = -node.rotTrail * 0.95;
     ctx.arc(cx, cy, r * 1.18, Math.min(baseAng, baseAng + sweep), Math.max(baseAng, baseAng + sweep));
     ctx.stroke();
+
+    if ((node.rotAnimProgress || 0) > 0.02) {
+      ctx.strokeStyle = `rgba(224, 248, 255, ${node.rotAnimProgress * 0.55})`;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * (1.26 + (1 - node.rotAnimProgress) * 0.14), 0, Math.PI * 2);
+      ctx.stroke();
+    }
   }
 
   // Hover, shift, or pulse aura
@@ -3805,6 +3823,7 @@ if (typeof module !== "undefined" && module.exports) {
     normalizeDirection,
     setPrismDirection,
     rotatePrism,
+    stepPrismAnimations,
     calculatePeriscopeBeams,
     traceBeamFromNode,
     traceRayFromGrid,

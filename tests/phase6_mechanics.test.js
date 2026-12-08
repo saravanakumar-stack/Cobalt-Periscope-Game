@@ -32,3 +32,29 @@ test("Task 29: normalizeDirection and multi-directional prism rotation/selection
   assert.equal(game.rotatePrism("UNKNOWN", 1), false);
   assert.equal(game.rotatePrism("P1", 4), false);
 });
+
+test("Task 30: stepPrismAnimations smoothly animates visualAngle without altering beam state", () => {
+  game.state.screen = "game";
+  game.loadLevel(0);
+  game.state.progress.reducedMotion = false;
+  const p1 = game.state.periscopes[0];
+  p1.dir = 0;
+  p1.visualAngle = 0;
+
+  game.rotatePrism("P1", 1); // target dir = 1 (PI/2)
+  const segmentsBefore = game.state.beamSegments.map((s) => ({ ...s }));
+  const litBefore = new Set(game.state.illuminatedTiles);
+
+  game.stepPrismAnimations(0.05);
+  assert.ok(p1.visualAngle > 0 && p1.visualAngle < Math.PI / 2);
+  assert.equal(p1.dir, 1);
+  assert.deepEqual(game.state.beamSegments, segmentsBefore);
+  assert.deepEqual(game.state.illuminatedTiles, litBefore);
+
+  // Under reduced motion, snaps immediately
+  game.state.progress.reducedMotion = true;
+  game.stepPrismAnimations(0.016);
+  assert.ok(Math.abs(p1.visualAngle - Math.PI / 2) < 0.0001);
+  assert.equal(p1.rotAnimProgress, 0);
+  game.state.progress.reducedMotion = false;
+});
