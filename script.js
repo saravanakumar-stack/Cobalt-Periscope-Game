@@ -2246,6 +2246,9 @@ function renderGame() {
   // Render Sub-floor Industrial Coolant Conduits
   renderConduitDetails(ctx, ts);
 
+  // Render Subtle Sentry Patrol Track Indicators
+  renderSentryTracks(ctx, ts);
+
   // Render Conduit Tether from Receptor R to Exit E if level requires receptor
   if (state.receptorPos) {
     renderReceptorTether(ctx, ts);
@@ -2296,6 +2299,36 @@ function renderGame() {
     ctx.fillRect(0, 0, w, h);
     ctx.restore();
   }
+}
+
+function renderSentryTracks(ctx, ts) {
+  if (state.sentries.length === 0) return;
+  ctx.save();
+  ctx.strokeStyle = "rgba(255, 59, 92, 0.22)";
+  ctx.lineWidth = Math.max(1.2, ts * 0.045);
+  ctx.setLineDash([ts * 0.14, ts * 0.14]);
+
+  state.sentries.forEach((sentry) => {
+    if (sentry.waypoints.length < 2) return;
+    ctx.beginPath();
+    sentry.waypoints.forEach((wp, idx) => {
+      const wx = (wp.x + 0.5) * ts;
+      const wy = (wp.y + 0.5) * ts;
+      if (idx === 0) ctx.moveTo(wx, wy);
+      else ctx.lineTo(wx, wy);
+    });
+    ctx.stroke();
+
+    // Subtle waypoint turn-around nodes
+    ctx.fillStyle = "rgba(255, 92, 122, 0.32)";
+    sentry.waypoints.forEach((wp) => {
+      ctx.beginPath();
+      ctx.arc((wp.x + 0.5) * ts, (wp.y + 0.5) * ts, Math.max(2, ts * 0.065), 0, Math.PI * 2);
+      ctx.fill();
+    });
+  });
+
+  ctx.restore();
 }
 
 function renderConduitDetails(ctx, ts) {
