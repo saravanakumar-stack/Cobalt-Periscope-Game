@@ -437,6 +437,7 @@ function cacheDom() {
   dom.hudLevelName = document.getElementById("hud-level-name");
   dom.hudSectorBar = document.getElementById("hud-sector-bar");
   dom.hudPlayerPos = document.getElementById("hud-player-pos");
+  dom.hudTimer = document.getElementById("hud-timer");
   dom.hudMoves = document.getElementById("hud-moves");
   dom.hudMovesBar = document.getElementById("hud-moves-bar");
   dom.hudNodes = document.getElementById("hud-nodes");
@@ -1172,6 +1173,14 @@ function formatProgressSummary() {
   return `Progress saved locally • ${doneCount}/${LEVELS.length} Sectors Completed • Highest Unlocked: Level ${state.progress.unlockedLevel}`;
 }
 
+function formatElapsedTime(seconds) {
+  const safe = Math.max(0, Number(seconds) || 0);
+  const totalSec = Math.floor(safe);
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
 function updateTitleProgressNote() {
   if (!dom.titleProgressNote) return;
   dom.titleProgressNote.textContent = formatProgressSummary();
@@ -1186,8 +1195,11 @@ function renderLevelSelectCards() {
     const card = document.createElement("article");
     card.className = `level-card ${unlocked ? "unlocked" : "locked"}`;
 
+    const bestTimeStr = record && typeof record.bestTime === "number"
+      ? ` • Best: ${formatElapsedTime(record.bestTime)}`
+      : "";
     const statusLine = record
-      ? `COMPLETED • Best Remaining: ${record.bestMovesLeft} moves`
+      ? `COMPLETED • Best Left: ${record.bestMovesLeft} moves${bestTimeStr}`
       : unlocked
         ? "UNLOCKED • Ready for deployment"
         : `LOCKED • Complete Level ${lvl.id - 1} to unlock`;
@@ -1968,10 +1980,14 @@ function completeLevel() {
   const prev = state.progress.completed[lvlId];
   const bestLeft = prev ? Math.max(prev.bestMovesLeft, state.remainingMoves) : state.remainingMoves;
   const bestRefunds = prev ? Math.max(prev.bestRefunds, state.refundsEarned) : state.refundsEarned;
+  const hasPrevTime = prev && typeof prev.bestTime === "number" && prev.bestTime > 0;
+  const bestTime = hasPrevTime ? Math.min(prev.bestTime, state.elapsedTime) : state.elapsedTime;
+  const isNewBestTime = !hasPrevTime || state.elapsedTime < prev.bestTime;
 
   state.progress.completed[lvlId] = {
     bestMovesLeft: bestLeft,
-    bestRefunds: bestRefunds
+    bestRefunds: bestRefunds,
+    bestTime
   };
 
   if (lvlId >= state.progress.unlockedLevel && lvlId < LEVELS.length) {
@@ -1983,6 +1999,8 @@ function completeLevel() {
   const statsMarkup = `
     <div class="stat-cell"><span class="k">SECTOR</span><span class="v">${state.level.code}: ${state.level.name}</span></div>
     <div class="stat-cell"><span class="k">REMAINING BUDGET</span><span class="v">${state.remainingMoves} / ${state.maxMoves}</span></div>
+    <div class="stat-cell"><span class="k">MISSION TIME</span><span class="v">${formatElapsedTime(state.elapsedTime)}${isNewBestTime ? " ★" : ""}</span></div>
+    <div class="stat-cell"><span class="k">BEST TIME</span><span class="v">${formatElapsedTime(bestTime)}</span></div>
     <div class="stat-cell"><span class="k">EXACT-MATCH REFUNDS</span><span class="v">+${state.refundsEarned} STEPS</span></div>
     <div class="stat-cell"><span class="k">PRISM ROTATIONS</span><span class="v">${state.prismRotations}</span></div>
   `;
@@ -2021,6 +2039,7 @@ function triggerGameOver(reason) {
     <div class="stat-cell"><span class="k">MOVES REMAINING</span><span class="v">${state.remainingMoves} / ${state.maxMoves}</span></div>
     <div class="stat-cell"><span class="k">REFUNDS CLAIMED</span><span class="v">+${state.refundsEarned}</span></div>
     <div class="stat-cell"><span class="k">POSITION</span><span class="v">(${state.player.x}, ${state.player.y})</span></div>
+    <div class="stat-cell"><span class="k">TIME ELAPSED</span><span class="v">${formatElapsedTime(state.elapsedTime)}</span></div>
   `;
   dom.modalGameOver.classList.remove("hidden");
 }
@@ -2046,6 +2065,9 @@ function updateHUD() {
   }
 
   dom.hudPlayerPos.textContent = `(${state.player.x}, ${state.player.y})`;
+  if (dom.hudTimer) {
+    dom.hudTimer.textContent = formatElapsedTime(state.elapsedTime);
+  }
 
   dom.hudMoves.textContent = `${state.remainingMoves} / ${state.maxMoves}`;
   dom.hudMoves.classList.remove("hud-moves-low", "hud-moves-critical");
@@ -2233,6 +2255,8 @@ function updateGame(dt) {
 
   if (state.level.tremorConfig.enabled) {
     updateHUD();
+  } else if (dom.hudTimer) {
+    dom.hudTimer.textContent = formatElapsedTime(state.elapsedTime);
   }
 }
 
@@ -3423,6 +3447,7 @@ if (typeof module !== "undefined" && module.exports) {
     saveProgress,
     isReducedMotionActive,
     applyAccessibilityPreferences,
+    formatElapsedTime,
     formatProgressSummary,
     loadLevel,
     movePlayer,

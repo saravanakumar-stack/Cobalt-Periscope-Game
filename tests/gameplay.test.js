@@ -371,3 +371,33 @@ test("Keyboard supports CCW rotation (Shift+1..4, Q/E), M mute, and skips text i
   assert.equal(game.state.progress.soundOn, !soundBefore);
   game.state.progress.soundOn = soundBefore;
 });
+
+test("formatElapsedTime and bestTime record tracking work accurately across completions and restarts", () => {
+  assert.equal(game.formatElapsedTime(0), "00:00");
+  assert.equal(game.formatElapsedTime(65.9), "01:05");
+
+  game.state.progress.completed = {};
+  resetToTestState({ levelIndex: 0 });
+  game.state.elapsedTime = 42.3;
+  game.completeLevel();
+  assert.equal(game.state.progress.completed[1].bestTime, 42.3);
+
+  // Slower completion should keep 42.3
+  resetToTestState({ levelIndex: 0 });
+  assert.equal(game.state.elapsedTime, 0);
+  game.state.elapsedTime = 55.0;
+  game.completeLevel();
+  assert.equal(game.state.progress.completed[1].bestTime, 42.3);
+
+  // Faster completion updates bestTime
+  resetToTestState({ levelIndex: 0 });
+  game.state.elapsedTime = 28.1;
+  game.completeLevel();
+  assert.equal(game.state.progress.completed[1].bestTime, 28.1);
+
+  // Failed attempt does not overwrite bestTime
+  resetToTestState({ levelIndex: 0 });
+  game.state.elapsedTime = 12.0;
+  game.triggerGameOver("Test fail");
+  assert.equal(game.state.progress.completed[1].bestTime, 28.1);
+});
