@@ -307,6 +307,7 @@ const state = {
 const AudioEngine = {
   ctx: null,
   unavailable: false,
+  lastCue: null,
 
   ensureContext() {
     if (!state.progress.soundOn || this.unavailable || typeof window === "undefined") {
@@ -388,9 +389,14 @@ const AudioEngine = {
     this.playTone(540, 680, 0.06, "triangle", 0.08);
   },
 
-  rotatePrism() {
-    this.playTone(320, 640, 0.09, "sawtooth", 0.06);
-    this.playTone(880, 1120, 0.08, "sine", 0.07, 0.03);
+  rotatePrism(dirDelta = 1, prismDir = 0) {
+    this.lastCue = "rotatePrism";
+    const stepShift = (Number(prismDir) || 0) * 32;
+    const isCCW = Number(dirDelta) < 0;
+    const startFreq = (isCCW ? 520 : 320) + stepShift;
+    const endFreq = (isCCW ? 290 : 620) + stepShift;
+    this.playTone(startFreq, endFreq, 0.09, "sawtooth", 0.055);
+    this.playTone(isCCW ? 760 + stepShift : 880 + stepShift, isCCW ? 640 + stepShift : 1100 + stepShift, 0.075, "sine", 0.065, 0.025);
   },
 
   linkBeam() {
@@ -2741,7 +2747,7 @@ function applyPrismOrientation(node, nextDir, trailSign = 1) {
   state.prismRotations += 1;
   state.lastShiftedIds = state.lastShiftedIds.filter((id) => id !== node.id);
 
-  AudioEngine.rotatePrism();
+  AudioEngine.rotatePrism(trailSign, nextDir);
   triggerVisualCue("rotatePrism", { label: `${node.id} ${DIR_VECTORS[node.dir].name}`, x: node.x + 0.5, y: node.y + 0.5 });
   spawnBurst(node.x + 0.5, node.y + 0.5, "#38bdf8", 14, 2.6);
 

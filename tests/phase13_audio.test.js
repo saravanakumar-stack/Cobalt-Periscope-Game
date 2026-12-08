@@ -1,0 +1,108 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const game = require("../script.js");
+
+function createMockAudioHarness() {
+  const createdOscillators = [];
+  const createdGains = [];
+  let closedCount = 0;
+
+  class MockAudioContext {
+    constructor() {
+      this.currentTime = 1.0;
+      this.state = "running";
+      this.destination = { kind: "destination" };
+    }
+    resume() {
+      this.state = "running";
+      return Promise.resolve();
+    }
+    close() {
+      closedCount += 1;
+      this.state = "closed";
+      return Promise.resolve();
+    }
+    createOscillator() {
+      const osc = {
+        type: "sine",
+        starts: [],
+        stops: [],
+        ramps: [],
+        frequency: {
+          value: 0,
+          setValueAtTime: (v, t) => {
+            osc.frequency.value = v;
+            osc.ramps.push({ kind: "set", v, t });
+          },
+          exponentialRampToValueAtTime: (v, t) => {
+            osc.ramps.push({ kind: "exp", v, t });
+          }
+        },
+        connect() {},
+        disconnect() {},
+        start(t) {
+          osc.starts.push(t);
+        },
+        stop(t) {
+          osc.stops.push(t);
+        }
+      };
+      createdOscillators.push(osc);
+      return osc;
+    }
+    createGain() {
+      const gain = {
+        ramps: [],
+        gain: {
+          setValueAtTime: (v, t) => gain.ramps.push({ kind: "set", v, t }),
+          linearRampToValueAtTime: (v, t) => gain.ramps.push({ kind: "lin", v, t }),
+          exponentialRampToValueAtTime: (v, t) => gain.ramps.push({ kind: "exp", v, t })
+        },
+        connect() {},
+        disconnect() {}
+      };
+      createdGains.push(gain);
+      return gain;
+    }
+  }
+
+  return {
+    MockAudioContext,
+    createdOscillators,
+    createdGains,
+    getClosedCount: () => closedCount
+  };
+}
+
+test("Task 99: AudioEngine.rotatePrism distinguishes CW vs CCW pitch sweeps cleanly", () => {
+  const prevWin = globalThis.window;
+  const prevSound = game.state.progress.soundOn;
+  const prevVol = game.state.progress.volume;
+  const harness = createMockAudioHarness();
+  globalThis.window = { AudioContext: harness.MockAudioContext };
+
+  try {
+    game.AudioEngine.ctx = null;
+    game.AudioEngine.resetAvailability();
+    game.state.progress.soundOn = true;
+    game.state.progress.volume = 0.8;
+
+    game.AudioEngine.rotatePrism(1, 0);
+    assert.equal(game.AudioEngine.lastCue, "rotatePrism");
+    assert.equal(harness.createdOscillators.length, 2);
+    const cwStart = harness.createdOscillators[0].ramps[0].v;
+    const cwEnd = harness.createdOscillators[0].ramps[1].v;
+    assert.ok(cwEnd > cwStart, "CW rotation sweeps upward");
+
+    game.AudioEngine.rotatePrism(-1, 2);
+    assert.equal(harness.createdOscillators.length, 4);
+    const ccwStart = harness.createdOscillators[2].ramps[0].v;
+    const ccwEnd = harness.createdOscillators[2].ramps[1].v;
+    assert.ok(ccwEnd < ccwStart, "CCW rotation sweeps downward");
+  } finally {
+    game.AudioEngine.ctx = null;
+    globalThis.window = prevWin;
+    game.state.progress.soundOn = prevSound;
+    game.state.progress.volume = prevVol;
+  }
+});
