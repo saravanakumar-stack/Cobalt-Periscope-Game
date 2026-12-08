@@ -120,3 +120,19 @@ test("Task 34: Relay nodes trigger linkFlash and unlinkFlash on beam acquisition
   assert.equal(p2.linked, false);
   assert.equal(p2.unlinkFlash, 1);
 });
+
+test("Task 35: Receptor activation triggers receptorActivationAnim and decays via stepPrismAnimations", () => {
+  game.state.screen = "game";
+  game.loadLevel(1); // Level 2 requires Receptor [R]
+  assert.equal(game.state.receptorActivationAnim, 0);
+
+  // Align P1->P2->P3->R
+  game.setPrismDirection("P1", 1);
+  game.setPrismDirection("P2", 1);
+  game.setPrismDirection("P3", 0);
+  assert.equal(game.state.receptorPowered, true);
+  assert.equal(game.state.receptorActivationAnim, 1);
+
+  game.stepPrismAnimations(0.25);
+  assert.ok(game.state.receptorActivationAnim < 1 && game.state.receptorActivationAnim > 0);
+});

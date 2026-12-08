@@ -198,6 +198,7 @@ const state = {
   receptorPos: null,
   receptorAligned: false,
   receptorPowered: false,
+  receptorActivationAnim: 0,
 
   player: {
     x: 1,
@@ -1541,6 +1542,7 @@ function loadLevel(levelIndex) {
   state.receptorPos = null;
   state.receptorAligned = !def.requiresReceptor;
   state.receptorPowered = !def.requiresReceptor;
+  state.receptorActivationAnim = 0;
 
   // Locate special tiles and build decorative under-floor conduits
   state.conduitPaths = [];
@@ -1939,6 +1941,7 @@ function rotatePrism(nodeId, delta = 1) {
 // ----------------------------------------------------------------------------
 function calculatePeriscopeBeams() {
   const prevLinkedMap = new Map(state.periscopes.map((n) => [n.id, Boolean(n.linked)]));
+  const prevReceptorPowered = Boolean(state.receptorPowered);
   state.beamSegments = [];
   state.beamReflections = [];
   state.beamIntersections = [];
@@ -2001,6 +2004,14 @@ function calculatePeriscopeBeams() {
     });
   }
   state.hasComputedInitialBeams = true;
+
+  if (state.level.requiresReceptor && !prevReceptorPowered && state.receptorPowered) {
+    state.receptorActivationAnim = 1.0;
+    if (state.receptorPos && !isReducedMotionActive()) {
+      spawnBurst(state.receptorPos.x + 0.5, state.receptorPos.y + 0.5, "#10e8a4", 18, 3.0);
+      spawnBurst(state.exitPos.x + 0.5, state.exitPos.y + 0.5, "#10e8a4", 14, 2.6);
+    }
+  }
 
   const playerKey = `${state.player.x},${state.player.y}`;
   const playerTile = state.grid[state.player.y]?.[state.player.x];
@@ -2650,6 +2661,9 @@ function renderMenuBackdrop(dt) {
 function stepPrismAnimations(dt) {
   const safeDt = Math.max(0, Number(dt) || 0);
   const reduced = isReducedMotionActive();
+  if (state.receptorActivationAnim > 0) {
+    state.receptorActivationAnim = reduced ? 0 : Math.max(0, state.receptorActivationAnim - safeDt * 1.4);
+  }
   state.periscopes.forEach((p) => {
     const targetAngle = p.dir * (Math.PI / 2);
     let diff = targetAngle - p.visualAngle;
@@ -3268,6 +3282,15 @@ function renderTile(ctx, x, y, ts) {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("R", cx, cy);
+
+    if (on && state.receptorActivationAnim > 0) {
+      const prog = 1 - state.receptorActivationAnim;
+      ctx.strokeStyle = `rgba(16, 232, 164, ${state.receptorActivationAnim * 0.85})`;
+      ctx.lineWidth = Math.max(2, ts * 0.06);
+      ctx.beginPath();
+      ctx.arc(cx, cy, ts * (0.34 + prog * 0.48), 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.restore();
     return;
   }
