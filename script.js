@@ -260,6 +260,11 @@ const state = {
   progress: {
     unlockedLevel: 1,
     completed: {},
+    stats: {
+      totalAttempts: 0,
+      totalMoves: 0,
+      totalRefunds: 0
+    },
     soundOn: true,
     volume: 0.8,
     shakeOn: true,
@@ -438,6 +443,7 @@ function cacheDom() {
   dom.titleProgressNote = document.getElementById("title-progress-note");
 
   dom.btnLevelsBack = document.getElementById("btn-levels-back");
+  dom.levelStatsPanel = document.getElementById("level-stats-panel");
   dom.levelCardsGrid = document.getElementById("level-cards-grid");
 
   dom.btnInstructionsBack = document.getElementById("btn-instructions-back");
@@ -556,9 +562,15 @@ function loadProgress() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
+      const parsedStats = parsed.stats && typeof parsed.stats === "object" ? parsed.stats : {};
       state.progress = {
         unlockedLevel: Math.max(1, Math.min(LEVELS.length, Number(parsed.unlockedLevel) || 1)),
         completed: parsed.completed && typeof parsed.completed === "object" ? parsed.completed : {},
+        stats: {
+          totalAttempts: Math.max(0, Math.floor(Number(parsedStats.totalAttempts) || 0)),
+          totalMoves: Math.max(0, Math.floor(Number(parsedStats.totalMoves) || 0)),
+          totalRefunds: Math.max(0, Math.floor(Number(parsedStats.totalRefunds) || 0))
+        },
         soundOn: parsed.soundOn !== undefined ? Boolean(parsed.soundOn) : true,
         volume: parsed.volume !== undefined ? clampVolume(parsed.volume) : 0.8,
         shakeOn: parsed.shakeOn !== undefined ? Boolean(parsed.shakeOn) : true,
@@ -570,6 +582,11 @@ function loadProgress() {
       state.progress = {
         unlockedLevel: 1,
         completed: {},
+        stats: {
+          totalAttempts: 0,
+          totalMoves: 0,
+          totalRefunds: 0
+        },
         soundOn: true,
         volume: 0.8,
         shakeOn: true,
@@ -744,6 +761,7 @@ function bindUIEvents() {
   dom.btnSettingReset.addEventListener("click", () => {
     state.progress.unlockedLevel = 1;
     state.progress.completed = {};
+    state.progress.stats = { totalAttempts: 0, totalMoves: 0, totalRefunds: 0 };
     saveProgress();
     AudioEngine.click();
     renderLevelSelectCards();
@@ -1382,7 +1400,49 @@ function updateTitleProgressNote() {
   dom.titleProgressNote.textContent = formatProgressSummary();
 }
 
+function computeAggregateStats() {
+  const completedEntries = Object.values(state.progress.completed || {});
+  const completedCount = Object.keys(state.progress.completed || {}).length;
+  const totalLevels = LEVELS.length;
+  const completionPercent = Math.round((completedCount / Math.max(1, totalLevels)) * 100);
+  const totalStars = completedEntries.reduce((sum, item) => sum + (item.bestStars || 0), 0);
+  const maxStars = totalLevels * 3;
+  const validTimes = completedEntries
+    .map((item) => item.bestTime)
+    .filter((t) => typeof t === "number" && Number.isFinite(t) && t > 0);
+  const fastestTime = validTimes.length > 0 ? Math.min(...validTimes) : null;
+  const stats = state.progress.stats || {};
+
+  return {
+    completedCount,
+    totalLevels,
+    completionPercent,
+    totalStars,
+    maxStars,
+    fastestTime,
+    totalAttempts: stats.totalAttempts || 0,
+    totalMoves: stats.totalMoves || 0,
+    totalRefunds: stats.totalRefunds || 0
+  };
+}
+
+function renderAggregateStatsPanel() {
+  if (!dom.levelStatsPanel) return;
+  const s = computeAggregateStats();
+  const bestTimeLabel = s.fastestTime !== null ? formatElapsedTime(s.fastestTime) : "--:--";
+  dom.levelStatsPanel.innerHTML = `
+    <div class="telemetry-stat"><span class="k">SECTORS CLEARED</span><span class="v">${s.completedCount} / ${s.totalLevels}</span></div>
+    <div class="telemetry-stat"><span class="k">OVERALL PROGRESS</span><span class="v">${s.completionPercent}%</span></div>
+    <div class="telemetry-stat"><span class="k">TOTAL STARS</span><span class="v stars-display">${s.totalStars} / ${s.maxStars} ★</span></div>
+    <div class="telemetry-stat"><span class="k">FASTEST SECTOR</span><span class="v">${bestTimeLabel}</span></div>
+    <div class="telemetry-stat"><span class="k">TOTAL ATTEMPTS</span><span class="v">${s.totalAttempts}</span></div>
+    <div class="telemetry-stat"><span class="k">TOTAL MOVES</span><span class="v">${s.totalMoves}</span></div>
+  `;
+}
+
 function renderLevelSelectCards() {
+  if (!dom.levelCardsGrid) return;
+  renderAggregateStatsPanel();
   dom.levelCardsGrid.innerHTML = "";
   LEVELS.forEach((lvl, idx) => {
     const unlocked = lvl.id <= state.progress.unlockedLevel;
@@ -1526,6 +1586,12 @@ function loadLevel(levelIndex) {
   }));
 
   // Reset Budgets & Tracking
+  if (!state.progress.stats) {
+    state.progress.stats = { totalAttempts: 0, totalMoves: 0, totalRefunds: 0 };
+  }
+  state.progress.stats.totalAttempts += 1;
+  saveProgress();
+
   state.maxMoves = def.moveBudget;
   state.remainingMoves = def.moveBudget;
   state.movesTaken = 0;
@@ -1679,6 +1745,10 @@ function movePlayer(dx, dy) {
   state.player.y = targetY;
   state.player.stepGlow = 1;
   state.movesTaken += 1;
+  if (!state.progress.stats) {
+    state.progress.stats = { totalAttempts: 0, totalMoves: 0, totalRefunds: 0 };
+  }
+  state.progress.stats.totalMoves += 1;
 
   const key = `${targetX},${targetY}`;
   const isIlluminated = state.illuminatedTiles.has(key) && !state.laserDisrupted;
@@ -1744,6 +1814,10 @@ function manageMoveBudget(x, y, tile, isIlluminated) {
     state.consumedMatchTiles.add(key);
     state.remainingMoves += 1;
     state.refundsEarned += 1;
+    if (!state.progress.stats) {
+      state.progress.stats = { totalAttempts: 0, totalMoves: 0, totalRefunds: 0 };
+    }
+    state.progress.stats.totalRefunds += 1;
 
     AudioEngine.exactMatchRefund();
     spawnBurst(x + 0.5, y + 0.5, "#00d8ff", 20, 3.4);
@@ -3684,6 +3758,7 @@ if (typeof module !== "undefined" && module.exports) {
     formatElapsedTime,
     formatStarRating,
     calculateEfficiencyStars,
+    computeAggregateStats,
     formatProgressSummary,
     loadLevel,
     movePlayer,

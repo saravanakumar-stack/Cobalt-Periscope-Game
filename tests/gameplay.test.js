@@ -551,3 +551,27 @@ test("setMasterVolume clamps volume, persists via localStorage, and scales audio
     game.state.progress.volume = 0.8;
   }
 });
+
+test("computeAggregateStats aggregates attempts, moves, refunds, stars, and fastest time", () => {
+  game.state.progress.completed = {};
+  game.state.progress.stats = { totalAttempts: 0, totalMoves: 0, totalRefunds: 0 };
+
+  resetToTestState({ levelIndex: 0 });
+  game.rotatePrism("P1", 1); // Light M at (3,2)
+  game.movePlayer(1, 0); // (2,4)
+  game.movePlayer(0, -1); // (2,3)
+  game.movePlayer(0, -1); // (2,2)
+  game.movePlayer(1, 0); // (3,2) M -> refund +1
+  game.state.elapsedTime = 19.5;
+  game.completeLevel();
+
+  const agg = game.computeAggregateStats();
+  assert.equal(agg.completedCount, 1);
+  assert.equal(agg.totalLevels, 3);
+  assert.equal(agg.completionPercent, 33);
+  assert.equal(agg.totalStars, 3);
+  assert.equal(agg.fastestTime, 19.5);
+  assert.equal(agg.totalAttempts, 1);
+  assert.equal(agg.totalMoves, 4);
+  assert.equal(agg.totalRefunds, 1);
+});
