@@ -102,3 +102,21 @@ test("Task 33: Beam blocker reflections capture obstacle metadata and immediate 
   assert.equal(game.state.periscopes[0].blockedImmediately, true);
   assert.equal(game.state.beamReflections[0].distance, 0);
 });
+
+test("Task 34: Relay nodes trigger linkFlash and unlinkFlash on beam acquisition and loss", () => {
+  game.state.screen = "game";
+  game.loadLevel(0); // Level 1: P1(1,2) -> P2(7,2)
+  const p2 = game.state.periscopes[1];
+  assert.equal(p2.linked, false);
+  assert.equal(p2.linkFlash, 0);
+
+  // Rotate P1 RIGHT (dir 1) to link P2
+  game.setPrismDirection("P1", 1);
+  assert.equal(p2.linked, true);
+  assert.equal(p2.linkFlash, 1);
+
+  // Rotate P1 DOWN (dir 2) to unlink P2
+  game.setPrismDirection("P1", 2);
+  assert.equal(p2.linked, false);
+  assert.equal(p2.unlinkFlash, 1);
+});

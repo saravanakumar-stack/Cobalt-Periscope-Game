@@ -212,6 +212,7 @@ const state = {
   beamSegments: [],
   beamReflections: [],
   beamIntersections: [],
+  hasComputedInitialBeams: false,
   illuminatedTiles: new Set(),
   consumedMatchTiles: new Set(),
 
@@ -1577,6 +1578,8 @@ function loadLevel(levelIndex) {
     emitter: Boolean(p.emitter),
     linked: Boolean(p.emitter),
     blockedImmediately: false,
+    linkFlash: 0,
+    unlinkFlash: 0,
     pulse: 0
   }));
 
@@ -1613,6 +1616,7 @@ function loadLevel(levelIndex) {
   state.beamSegments = [];
   state.beamReflections = [];
   state.beamIntersections = [];
+  state.hasComputedInitialBeams = false;
 
   // Reset Hazard & Tremor & Disruption State
   state.hazardGraceTimer = 0;
@@ -1934,6 +1938,7 @@ function rotatePrism(nodeId, delta = 1) {
 // 6. PERISCOPE BEAM CALCULATIONS
 // ----------------------------------------------------------------------------
 function calculatePeriscopeBeams() {
+  const prevLinkedMap = new Map(state.periscopes.map((n) => [n.id, Boolean(n.linked)]));
   state.beamSegments = [];
   state.beamReflections = [];
   state.beamIntersections = [];
@@ -1964,6 +1969,38 @@ function calculatePeriscopeBeams() {
   }
 
   state.beamIntersections = findBeamIntersections(state.beamSegments);
+
+  if (state.hasComputedInitialBeams) {
+    state.periscopes.forEach((node) => {
+      if (node.emitter) return;
+      const wasLinked = prevLinkedMap.get(node.id) || false;
+      if (!wasLinked && node.linked) {
+        node.linkFlash = 1.0;
+        node.unlinkFlash = 0;
+        spawnBurst(node.x + 0.5, node.y + 0.5, "#10e8a4", 12, 2.4);
+        state.floatingTexts.push({
+          x: node.x + 0.5,
+          y: node.y + 0.15,
+          text: `${node.id} LINKED`,
+          color: "#67f7ff",
+          life: 0.9,
+          maxLife: 0.9
+        });
+      } else if (wasLinked && !node.linked) {
+        node.unlinkFlash = 1.0;
+        node.linkFlash = 0;
+        state.floatingTexts.push({
+          x: node.x + 0.5,
+          y: node.y + 0.15,
+          text: `${node.id} UNLINKED`,
+          color: "#ffb020",
+          life: 0.9,
+          maxLife: 0.9
+        });
+      }
+    });
+  }
+  state.hasComputedInitialBeams = true;
 
   const playerKey = `${state.player.x},${state.player.y}`;
   const playerTile = state.grid[state.player.y]?.[state.player.x];
@@ -2620,6 +2657,8 @@ function stepPrismAnimations(dt) {
     while (diff < -Math.PI) diff += Math.PI * 2;
     p.visualAngle += diff * (reduced ? 1 : Math.min(1, safeDt * 18));
     p.pulse = Math.max(0, p.pulse - safeDt * 2.4);
+    p.linkFlash = Math.max(0, (p.linkFlash || 0) - safeDt * 2.2);
+    p.unlinkFlash = Math.max(0, (p.unlinkFlash || 0) - safeDt * 2.2);
     p.rotAnimProgress = reduced ? 0 : Math.max(0, (p.rotAnimProgress || 0) - safeDt * 4.2);
     p.rotTrail *= Math.pow(0.03, safeDt);
     if (Math.abs(p.rotTrail) < 0.02) p.rotTrail = 0;
@@ -3595,6 +3634,17 @@ function renderPeriscopeNode(ctx, node, ts) {
       ctx.arc(cx, cy, r * (1.26 + (1 - node.rotAnimProgress) * 0.14), 0, Math.PI * 2);
       ctx.stroke();
     }
+  }
+
+  // Relay link / unlink transition wave
+  if ((node.linkFlash || 0) > 0.02 || (node.unlinkFlash || 0) > 0.02) {
+    const isLink = (node.linkFlash || 0) >= (node.unlinkFlash || 0);
+    const val = isLink ? node.linkFlash : node.unlinkFlash;
+    ctx.strokeStyle = isLink ? `rgba(16, 232, 164, ${val * 0.9})` : `rgba(255, 176, 32, ${val * 0.9})`;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * (1.1 + (1 - val) * 0.65), 0, Math.PI * 2);
+    ctx.stroke();
   }
 
   // Hover, shift, blocked, or pulse aura
