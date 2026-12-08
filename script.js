@@ -2604,6 +2604,51 @@ function renderTile(ctx, x, y, ts) {
     return;
   }
 
+  if (tile === TILE_START) {
+    const cx = px + ts * 0.5;
+    const cy = py + ts * 0.5;
+    const pad = ts * 0.14;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(29, 122, 252, 0.12)";
+    ctx.fillRect(px + 3, py + 3, ts - 6, ts - 6);
+
+    // Machined corner deployment brackets
+    ctx.strokeStyle = "rgba(103, 232, 249, 0.65)";
+    ctx.lineWidth = Math.max(1.4, ts * 0.045);
+    const arm = ts * 0.18;
+    const corners = [
+      [px + pad, py + pad, 1, 1],
+      [px + ts - pad, py + pad, -1, 1],
+      [px + pad, py + ts - pad, 1, -1],
+      [px + ts - pad, py + ts - pad, -1, -1]
+    ];
+    corners.forEach(([bx, by, sx, sy]) => {
+      ctx.beginPath();
+      ctx.moveTo(bx + sx * arm, by);
+      ctx.lineTo(bx, by);
+      ctx.lineTo(bx, by + sy * arm);
+      ctx.stroke();
+    });
+
+    // Subtle deployment ring
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.42)";
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([ts * 0.08, ts * 0.08]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, ts * 0.25, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = "rgba(186, 230, 253, 0.78)";
+    ctx.font = `800 ${Math.max(7, Math.floor(ts * 0.15))}px ${getMonoFont()}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("START", cx, cy);
+    ctx.restore();
+    return;
+  }
+
   if (tile === TILE_EXIT) {
     const cx = px + ts * 0.5;
     const cy = py + ts * 0.5;
