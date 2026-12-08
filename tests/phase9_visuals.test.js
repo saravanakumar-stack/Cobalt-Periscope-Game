@@ -143,3 +143,21 @@ test("Task 66: stepSentryAnimations smoothly interpolates sentry visualAngle on 
   assert.equal(s.visualAngle, Math.PI / 2);
   game.state.progress.reducedMotion = false;
 });
+
+test("Task 67: triggerVictorySequence spawns celebratory bursts and floating banner while respecting reducedMotion", () => {
+  game.state.screen = "game";
+  game.loadLevel(2);
+  game.state.fxParticles = [];
+  game.state.floatingTexts = [];
+  game.state.progress.reducedMotion = false;
+
+  game.triggerVictorySequence(true);
+  assert.ok(game.state.fxParticles.length >= 50);
+  assert.equal(game.state.floatingTexts[0].text, "CORE MASTERED!");
+
+  game.state.fxParticles = [];
+  game.state.progress.reducedMotion = true;
+  game.triggerVictorySequence(false);
+  assert.equal(game.state.fxParticles.length, 0);
+  game.state.progress.reducedMotion = false;
+});

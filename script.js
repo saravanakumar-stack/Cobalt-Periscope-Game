@@ -2940,10 +2940,31 @@ function updateLaserDisruptions(dt) {
 // ----------------------------------------------------------------------------
 // 10. LEVEL COMPLETION & GAME OVER
 // ----------------------------------------------------------------------------
+function triggerVictorySequence(isFinal = false) {
+  if (!isReducedMotionActive()) {
+    const ex = (state.exitPos?.x ?? 1) + 0.5;
+    const ey = (state.exitPos?.y ?? 1) + 0.5;
+    spawnBurst(ex, ey, "#10e8a4", isFinal ? 32 : 20, 3.8);
+    spawnBurst(ex, ey, "#00d8ff", isFinal ? 24 : 14, 3.2);
+    if (isFinal) {
+      spawnBurst(state.cols * 0.5, state.rows * 0.5, "#e2e8f0", 26, 4.2);
+    }
+  }
+  state.floatingTexts.push({
+    x: (state.exitPos?.x ?? 1) + 0.5,
+    y: (state.exitPos?.y ?? 1) + 0.1,
+    text: isFinal ? "CORE MASTERED!" : "SECTOR CLEARED!",
+    color: "#10e8a4",
+    life: 1.3,
+    maxLife: 1.3
+  });
+}
+
 function completeLevel() {
   if (state.ended) return;
   state.ended = true;
   AudioEngine.win();
+  triggerVictorySequence(state.currentLevelIndex === LEVELS.length - 1);
 
   const lvlId = state.level.id;
   const prev = state.progress.completed[lvlId];
@@ -2989,6 +3010,12 @@ function completeLevel() {
     dom.completeSubtitle.textContent = `Level ${lvlId} (${state.level.name}) cleared! Level ${lvlId + 1
       } is now unlocked.`;
     dom.completeStats.innerHTML = statsMarkup;
+    const card = dom.modalComplete.querySelector(".modal-card");
+    if (card && !isReducedMotionActive()) {
+      card.classList.remove("victory-celebrate");
+      void card.offsetWidth;
+      card.classList.add("victory-celebrate");
+    }
     openModal(dom.modalComplete);
   }
 }
@@ -3010,6 +3037,12 @@ function openVictoryModal() {
     <div class="stat-cell"><span class="k">FINAL BUDGET LEFT</span><span class="v">${state.remainingMoves} / ${state.maxMoves}</span></div>
     <div class="stat-cell"><span class="k">COMBINED SURPLUS</span><span class="v">${totalBestMoves} MOVES</span></div>
   `;
+  const vCard = dom.modalVictory.querySelector(".modal-card");
+  if (vCard && !isReducedMotionActive()) {
+    vCard.classList.remove("victory-celebrate");
+    void vCard.offsetWidth;
+    vCard.classList.add("victory-celebrate");
+  }
   openModal(dom.modalVictory);
 }
 
@@ -4994,6 +5027,7 @@ if (typeof module !== "undefined" && module.exports) {
     triggerMagneticTremor,
     updateLaserDisruptions,
     completeLevel,
+    triggerVictorySequence,
     triggerGameOver,
     shouldConfirmRestart,
     openConfirmDialog,
