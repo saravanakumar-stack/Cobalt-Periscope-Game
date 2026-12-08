@@ -42,3 +42,11 @@ test("Task 70: buildLevelCardModel reflects locked, ready, and cleared sector ca
   assert.equal(m3.unlocked, false);
   assert.equal(m3.ctaLabel, "LOCKED");
 });
+
+test("Task 71: Instructions screen organizes field manual into Section A and Section B", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  assert.match(html, /SECTION A \/\/ OPTICS/);
+  assert.match(html, /SECTION B \/\/ HAZARDS/);
+});

@@ -836,6 +836,15 @@ kbd {
 }
 
 /* Instructions */
+.instructions-section-heading {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--cobalt-bright);
+  margin: 4px 0 8px;
+}
+
 .instructions-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
