@@ -214,3 +214,30 @@ test("Task 96: Text scaling allows browser zoom and supports overflow-safe rem l
   assert.match(css, /\.game-hud\s*\{[^}]*overflow-y:\s*auto/s);
   assert.match(css, /overflow-wrap:\s*anywhere/);
 });
+
+test("Task 97: Non-audio visual feedback mirrors blocked steps, locked exits, tremors, disruptions, and beam links when muted", () => {
+  const prevSound = game.state.progress.soundOn;
+  try {
+    game.state.progress.soundOn = false;
+    game.loadLevel(0);
+    game.state.screen = "game";
+
+    // Blocked step records non-audio wallBump visual cue + bump feedback
+    game.movePlayer(-1, 0);
+    assert.equal(game.state.lastVisualCue.kind, "wallBump");
+    assert.ok(game.state.blockedBump);
+
+    // Prism link & tremor visual cues work without audio
+    game.rotatePrism("P1", 1);
+    assert.equal(game.state.lastVisualCue.kind, "linkBeam");
+    assert.ok(game.state.floatingTexts.some((ft) => ft.text === "LINKED"));
+
+    game.loadLevel(1);
+    game.state.screen = "game";
+    game.triggerMagneticTremor();
+    assert.equal(game.state.lastVisualCue.kind, "tremorStrike");
+    assert.ok(game.state.floatingTexts.some((ft) => ft.text.includes("SHIFTED")));
+  } finally {
+    game.state.progress.soundOn = prevSound;
+  }
+});

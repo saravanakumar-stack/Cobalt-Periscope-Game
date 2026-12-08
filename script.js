@@ -1958,6 +1958,29 @@ function announceStatus(message, politeness = "polite") {
   return clean;
 }
 
+function triggerVisualCue(kind, opts = {}) {
+  const cue = {
+    kind: String(kind || "info"),
+    label: String(opts.label || kind || ""),
+    time: state.time,
+    x: typeof opts.x === "number" ? opts.x : null,
+    y: typeof opts.y === "number" ? opts.y : null
+  };
+  state.lastVisualCue = cue;
+
+  if (opts.floatText && cue.x !== null && cue.y !== null) {
+    state.floatingTexts.push({
+      x: cue.x,
+      y: cue.y - 0.1,
+      text: opts.floatText,
+      color: opts.color || "#38bdf8",
+      life: opts.life || 0.85,
+      maxLife: opts.life || 0.85
+    });
+  }
+  return cue;
+}
+
 function getToastPriority(variant) {
   if (variant === "danger") return 2;
   if (variant === "warn") return 1;
@@ -2254,6 +2277,7 @@ function movePlayer(dx, dy) {
 
   if (!isTileWalkable(targetX, targetY)) {
     AudioEngine.wallBump();
+    triggerVisualCue("wallBump", { label: "Blocked", x: targetX + 0.5, y: targetY + 0.5 });
     state.blockedBump = { x: targetX, y: targetY, dx, dy, timer: 0.28, duration: 0.28 };
     if (!isReducedMotionActive()) {
       state.player.renderX = state.player.x + dx * 0.14;
@@ -2282,6 +2306,13 @@ function movePlayer(dx, dy) {
 
   if (tile === TILE_EXIT && state.level.requiresReceptor && !state.receptorPowered) {
     AudioEngine.lockedExit();
+    triggerVisualCue("lockedExit", {
+      label: "Exit Locked",
+      x: targetX + 0.5,
+      y: targetY + 0.5,
+      floatText: "LOCKED",
+      color: "#ffb020"
+    });
     showToast(getLockedExitMessage(), "warn", 2.4);
     spawnBurst(targetX + 0.5, targetY + 0.5, "#ffb020", 12, 2.4);
     return;
@@ -2706,6 +2737,7 @@ function applyPrismOrientation(node, nextDir, trailSign = 1) {
   state.lastShiftedIds = state.lastShiftedIds.filter((id) => id !== node.id);
 
   AudioEngine.rotatePrism();
+  triggerVisualCue("rotatePrism", { label: `${node.id} ${DIR_VECTORS[node.dir].name}`, x: node.x + 0.5, y: node.y + 0.5 });
   spawnBurst(node.x + 0.5, node.y + 0.5, "#38bdf8", 14, 2.6);
 
   calculatePeriscopeBeams();
@@ -2714,10 +2746,24 @@ function applyPrismOrientation(node, nextDir, trailSign = 1) {
   const newLinkedCount = state.periscopes.filter((p) => p.linked).length;
   if (!prevReceptor && state.receptorPowered) {
     AudioEngine.linkBeam();
+    triggerVisualCue("linkBeam", {
+      label: "Exit Receptor Energized",
+      x: node.x + 0.5,
+      y: node.y + 0.5,
+      floatText: "RECEPTOR ON!",
+      color: "#10e8a4"
+    });
     saveCheckpoint("Exit Receptor Energized");
     showToast("EXIT RECEPTOR [R] ENERGIZED — EXIT UNLOCKED!", "info", 2.5);
   } else if (newLinkedCount > prevLinkedCount) {
     AudioEngine.linkBeam();
+    triggerVisualCue("linkBeam", {
+      label: "Relay Linked",
+      x: node.x + 0.5,
+      y: node.y + 0.5,
+      floatText: !state.progress.soundOn ? "LINKED" : "",
+      color: "#00d8ff"
+    });
   }
 }
 
@@ -3279,6 +3325,7 @@ function triggerMagneticTremor() {
   });
 
   AudioEngine.tremorStrike();
+  triggerVisualCue("tremorStrike", { label: "Magnetic Tremor" });
   calculatePeriscopeBeams();
   updateHUD();
   showToast(
@@ -3318,6 +3365,7 @@ function updateLaserDisruptions(dt) {
     state.laserDisrupted = true;
     state.disruptionRemaining = cfg.duration;
     AudioEngine.disruption();
+    triggerVisualCue("disruption", { label: "Core Surge" });
     calculatePeriscopeBeams();
     updateHUD();
     showToast(
@@ -3332,6 +3380,7 @@ function updateLaserDisruptions(dt) {
 // 10. LEVEL COMPLETION & GAME OVER
 // ----------------------------------------------------------------------------
 function triggerVictorySequence(isFinal = false) {
+  triggerVisualCue("victory", { label: isFinal ? "Campaign Victory" : "Sector Cleared" });
   if (!isReducedMotionActive()) {
     const ex = (state.exitPos?.x ?? 1) + 0.5;
     const ey = (state.exitPos?.y ?? 1) + 0.5;
@@ -5596,6 +5645,7 @@ if (typeof module !== "undefined" && module.exports) {
     navigateBackFromMenuScreen,
     showScreen,
     announceStatus,
+    triggerVisualCue,
     syncSoundUI,
     syncSettingsUI,
     handleViewportResize,
