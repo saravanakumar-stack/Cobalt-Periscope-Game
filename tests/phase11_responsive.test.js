@@ -30,3 +30,9 @@ test("Task 82: Mobile gesture conflict prevention locks overscroll and canvas to
   assert.match(css, /\.canvas-stage\s*\{[^}]*touch-action:\s*none/s);
   assert.match(css, /\.dpad\s*\{[^}]*touch-action:\s*none/s);
 });
+
+test("Task 83: Orientation handling supports landscape compaction and handleViewportResize", () => {
+  const css = fs.readFileSync(path.join(__dirname, "..", "style.css"), "utf8");
+  assert.match(css, /@media \(max-height:\s*540px\) and \(orientation:\s*landscape\)/);
+  assert.doesNotThrow(() => game.handleViewportResize());
+});

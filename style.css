@@ -1755,3 +1755,24 @@ body.high-contrast .prism-chip.shifted::after {
     font-size: 0.68rem;
   }
 }
+
+@media (max-height: 540px) and (orientation: landscape) {
+  .screen.game-layout {
+    padding: 4px 8px;
+    gap: 4px;
+  }
+
+  .game-hud {
+    padding: 4px 8px;
+    gap: 4px 8px;
+  }
+
+  .touch-controls {
+    padding: 4px 8px;
+  }
+
+  .dpad {
+    grid-template-columns: repeat(3, 44px);
+    grid-template-rows: repeat(3, 36px);
+  }
+}

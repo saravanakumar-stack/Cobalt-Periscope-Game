@@ -278,6 +278,7 @@ const state = {
   transitionTimeout: null,
   transitionHideTimeout: null,
   transitionToken: 0,
+  orientationResizeTimeout: null,
   isLoadingLevel: false,
 
   // Progress & preferences
@@ -672,10 +673,18 @@ function initGame() {
   updateTitleProgressNote();
   resizeMenuCanvas();
 
-  window.addEventListener("resize", () => {
-    resizeMenuCanvas();
-    resizeCanvas();
+  window.addEventListener("resize", handleViewportResize);
+  window.addEventListener("orientationchange", () => {
+    handleViewportResize();
+    if (state.orientationResizeTimeout) clearTimeout(state.orientationResizeTimeout);
+    state.orientationResizeTimeout = setTimeout(() => {
+      state.orientationResizeTimeout = null;
+      handleViewportResize();
+    }, 90);
   });
+  if (window.visualViewport && typeof window.visualViewport.addEventListener === "function") {
+    window.visualViewport.addEventListener("resize", handleViewportResize);
+  }
   if (typeof ResizeObserver !== "undefined") {
     const observer = new ResizeObserver(() => resizeCanvas());
     observer.observe(dom.canvasStage);
@@ -698,6 +707,11 @@ function initMenuBackdropParticles() {
       hue: Math.random() < 0.7 ? "0, 208, 255" : "148, 163, 184"
     });
   }
+}
+
+function handleViewportResize() {
+  resizeMenuCanvas();
+  resizeCanvas();
 }
 
 function resizeMenuCanvas() {
@@ -5261,6 +5275,7 @@ if (typeof module !== "undefined" && module.exports) {
     handleKeyDown,
     navigateBackFromMenuScreen,
     showScreen,
+    handleViewportResize,
     renderBackgroundDepth,
     renderTile,
     renderPeriscopeNode,
