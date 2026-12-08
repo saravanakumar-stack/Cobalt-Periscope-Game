@@ -261,6 +261,7 @@ const state = {
     completed: {},
     soundOn: true,
     shakeOn: true,
+    reducedMotion: false,
     touchMode: "auto" // auto | on | off
   }
 };
@@ -468,6 +469,7 @@ function cacheDom() {
   dom.modalSettings = document.getElementById("modal-settings");
   dom.btnSettingSound = document.getElementById("btn-setting-sound");
   dom.btnSettingShake = document.getElementById("btn-setting-shake");
+  dom.btnSettingReducedMotion = document.getElementById("btn-setting-reduced-motion");
   dom.btnSettingControls = document.getElementById("btn-setting-controls");
   dom.btnSettingReset = document.getElementById("btn-setting-reset");
   dom.btnSettingsClose = document.getElementById("btn-settings-close");
@@ -501,7 +503,25 @@ function cacheDom() {
 // ----------------------------------------------------------------------------
 // PROGRESS & SETTINGS PERSISTENCE
 // ----------------------------------------------------------------------------
+function prefersSystemReducedMotion() {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+function isReducedMotionActive() {
+  return Boolean(state.progress.reducedMotion);
+}
+
+function applyAccessibilityPreferences() {
+  if (typeof document === "undefined" || !document.body) return;
+  document.body.classList.toggle("reduced-motion", isReducedMotionActive());
+}
+
 function loadProgress() {
+  const defaultReduced = prefersSystemReducedMotion();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
@@ -511,6 +531,7 @@ function loadProgress() {
         completed: parsed.completed && typeof parsed.completed === "object" ? parsed.completed : {},
         soundOn: parsed.soundOn !== undefined ? Boolean(parsed.soundOn) : true,
         shakeOn: parsed.shakeOn !== undefined ? Boolean(parsed.shakeOn) : true,
+        reducedMotion: parsed.reducedMotion !== undefined ? Boolean(parsed.reducedMotion) : defaultReduced,
         touchMode: ["auto", "on", "off"].includes(parsed.touchMode) ? parsed.touchMode : "auto"
       };
     } else {
@@ -519,6 +540,7 @@ function loadProgress() {
         completed: {},
         soundOn: true,
         shakeOn: true,
+        reducedMotion: defaultReduced,
         touchMode: "auto"
       };
     }
@@ -548,6 +570,7 @@ function initGame() {
   bindUIEvents();
   syncSoundUI();
   syncSettingsUI();
+  applyAccessibilityPreferences();
   syncTouchControlsVisibility();
   renderLevelSelectCards();
   updateTitleProgressNote();
@@ -643,6 +666,16 @@ function bindUIEvents() {
     saveProgress();
     syncSettingsUI();
   });
+
+  if (dom.btnSettingReducedMotion) {
+    dom.btnSettingReducedMotion.addEventListener("click", () => {
+      state.progress.reducedMotion = !state.progress.reducedMotion;
+      AudioEngine.click();
+      saveProgress();
+      syncSettingsUI();
+      applyAccessibilityPreferences();
+    });
+  }
 
   dom.btnSettingControls.addEventListener("click", () => {
     const order = ["auto", "on", "off"];
@@ -1077,9 +1110,18 @@ function syncSoundUI() {
 }
 
 function syncSettingsUI() {
-  dom.btnSettingSound.textContent = state.progress.soundOn ? "ON" : "OFF";
-  dom.btnSettingShake.textContent = state.progress.shakeOn ? "ON" : "OFF";
-  dom.btnSettingControls.textContent = state.progress.touchMode.toUpperCase();
+  if (dom.btnSettingSound) {
+    dom.btnSettingSound.textContent = state.progress.soundOn ? "ON" : "OFF";
+  }
+  if (dom.btnSettingShake) {
+    dom.btnSettingShake.textContent = state.progress.shakeOn ? "ON" : "OFF";
+  }
+  if (dom.btnSettingReducedMotion) {
+    dom.btnSettingReducedMotion.textContent = state.progress.reducedMotion ? "ON" : "OFF";
+  }
+  if (dom.btnSettingControls) {
+    dom.btnSettingControls.textContent = state.progress.touchMode.toUpperCase();
+  }
 }
 
 function syncTouchControlsVisibility() {
@@ -1794,7 +1836,7 @@ function triggerMagneticTremor() {
 
   state.tremorCount += 1;
   state.tremorFlashTimer = 2.0;
-  state.shakeIntensity = state.progress.shakeOn ? 8.5 : 0;
+  state.shakeIntensity = state.progress.shakeOn && !isReducedMotionActive() ? 8.5 : 0;
 
   const sorted = [...state.periscopes].sort((a, b) => Number(b.linked) - Number(a.linked));
   const candidates = sorted.slice(0, Math.min(cfg.shiftCount, sorted.length));
@@ -2063,23 +2105,25 @@ function renderMenuBackdrop(dt) {
   ctx.restore();
 
   // Drifting cobalt & silver subterranean dust particles
-  state.menuParticles.forEach((p) => {
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
-    if (p.y < -0.05) p.y = 1.05;
-    if (p.x < -0.05) p.x = 1.05;
-    if (p.x > 1.05) p.x = -0.05;
+  if (!isReducedMotionActive()) {
+    state.menuParticles.forEach((p) => {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (p.y < -0.05) p.y = 1.05;
+      if (p.x < -0.05) p.x = 1.05;
+      if (p.x > 1.05) p.x = -0.05;
 
-    ctx.fillStyle = `rgba(${p.hue}, ${p.alpha})`;
-    ctx.beginPath();
-    ctx.arc(p.x * w, p.y * h, p.size, 0, Math.PI * 2);
-    ctx.fill();
-  });
+      ctx.fillStyle = `rgba(${p.hue}, ${p.alpha})`;
+      ctx.beginPath();
+      ctx.arc(p.x * w, p.y * h, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
 }
 
 function updateGame(dt) {
-  // Smooth player interpolation
-  const lerpRate = Math.min(1, dt * 18);
+  // Smooth player interpolation (instant snap under Reduced Motion)
+  const lerpRate = isReducedMotionActive() ? 1 : Math.min(1, dt * 18);
   state.player.renderX += (state.player.x - state.player.renderX) * lerpRate;
   state.player.renderY += (state.player.y - state.player.renderY) * lerpRate;
   state.player.stepGlow = Math.max(0, state.player.stepGlow - dt * 3);
@@ -2090,7 +2134,7 @@ function updateGame(dt) {
     let diff = targetAngle - p.visualAngle;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    p.visualAngle += diff * Math.min(1, dt * 18);
+    p.visualAngle += diff * (isReducedMotionActive() ? 1 : Math.min(1, dt * 18));
     p.pulse = Math.max(0, p.pulse - dt * 2.4);
     p.rotTrail *= Math.pow(0.03, dt);
     if (Math.abs(p.rotTrail) < 0.02) p.rotTrail = 0;
@@ -2122,7 +2166,7 @@ function updateGame(dt) {
 }
 
 function emitCrystalLaserParticles() {
-  if (state.laserDisrupted) return;
+  if (state.laserDisrupted || isReducedMotionActive()) return;
   state.beamReflections.forEach((pt) => {
     if (pt.kind === "crystal" || pt.kind === "mirror") {
       if (Math.random() < 0.65) {
@@ -2243,21 +2287,25 @@ function renderGame() {
   }
 
   // Floating underground spores / cobalt particles
-  state.ambientParticles.forEach((p) => {
-    ctx.fillStyle = `rgba(${p.color}, ${p.alpha})`;
-    ctx.beginPath();
-    ctx.arc(p.x * w, p.y * h, p.radius * (ts / 40), 0, Math.PI * 2);
-    ctx.fill();
-  });
+  if (!isReducedMotionActive()) {
+    state.ambientParticles.forEach((p) => {
+      ctx.fillStyle = `rgba(${p.color}, ${p.alpha})`;
+      ctx.beginPath();
+      ctx.arc(p.x * w, p.y * h, p.radius * (ts / 40), 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
 
   // Camera shake on magnetic tremor
   let shakeX = 0;
   let shakeY = 0;
-  if (state.shakeIntensity > 0) {
-    shakeX = (Math.random() - 0.5) * state.shakeIntensity * 2;
-    shakeY = (Math.random() - 0.5) * state.shakeIntensity * 2;
-  } else if (state.tremorWarning && state.progress.shakeOn) {
-    shakeX = Math.sin(state.time * 42) * 1.6;
+  if (!isReducedMotionActive()) {
+    if (state.shakeIntensity > 0) {
+      shakeX = (Math.random() - 0.5) * state.shakeIntensity * 2;
+      shakeY = (Math.random() - 0.5) * state.shakeIntensity * 2;
+    } else if (state.tremorWarning && state.progress.shakeOn) {
+      shakeX = Math.sin(state.time * 42) * 1.6;
+    }
   }
 
   ctx.translate(state.boardOriginX + shakeX, state.boardOriginY + shakeY);
@@ -3302,6 +3350,8 @@ if (typeof module !== "undefined" && module.exports) {
     AudioEngine,
     loadProgress,
     saveProgress,
+    isReducedMotionActive,
+    applyAccessibilityPreferences,
     formatProgressSummary,
     loadLevel,
     movePlayer,

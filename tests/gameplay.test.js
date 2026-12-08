@@ -314,3 +314,26 @@ test("getHazardGraceRatio tracks remaining hazard grace countdown smoothly", () 
   assert.equal(game.state.hazardGraceActive, false);
   assert.equal(game.getHazardGraceRatio(), 0);
 });
+
+test("reducedMotion setting persists via localStorage and suppresses tremor shake", () => {
+  const store = new Map();
+  const origLS = global.localStorage;
+  global.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v))
+  };
+  try {
+    game.state.progress.reducedMotion = true;
+    game.saveProgress();
+    game.state.progress.reducedMotion = false;
+    game.loadProgress();
+    assert.equal(game.isReducedMotionActive(), true);
+
+    resetToTestState({ levelIndex: 1 });
+    game.triggerMagneticTremor();
+    assert.equal(game.state.shakeIntensity, 0);
+  } finally {
+    global.localStorage = origLS;
+    game.state.progress.reducedMotion = false;
+  }
+});

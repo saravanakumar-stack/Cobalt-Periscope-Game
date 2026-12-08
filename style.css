@@ -1321,6 +1321,45 @@ body {
 }
 
 /* ==================== RESPONSIVE BREAKPOINTS ==================== */
+@media (prefers-reduced-motion: reduce) {
+  .btn-glow,
+  .badge-pulse,
+  .modal-holo-icon.victory {
+    animation: none !important;
+  }
+
+  .screen.active,
+  .modal-card {
+    animation: none !important;
+  }
+}
+
+body.reduced-motion .scanline-overlay {
+  display: none;
+}
+
+body.reduced-motion .btn-glow,
+body.reduced-motion .badge-pulse,
+body.reduced-motion .modal-holo-icon.victory {
+  animation: none !important;
+}
+
+body.reduced-motion .screen.active,
+body.reduced-motion .modal-card,
+body.reduced-motion .hud-refund-flash {
+  animation: none !important;
+}
+
+body.reduced-motion .btn::after {
+  display: none;
+}
+
+body.reduced-motion .hud-progress-fill,
+body.reduced-motion .transition-bar-fill,
+body.reduced-motion .level-transition {
+  transition: none !important;
+}
+
 @media (max-width: 900px),
 (pointer: coarse) {
   .touch-controls.auto-visible {
