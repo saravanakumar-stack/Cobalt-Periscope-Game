@@ -357,3 +357,51 @@ test("Task 107: AudioEngine.stopAll and dispose clean up active nodes, close con
     game.state.progress.volume = prevVol;
   }
 });
+
+test("Task 108: All cues are safe without AudioContext and retain full visual/SR feedback when muted", () => {
+  const prevWin = globalThis.window;
+  const prevSound = game.state.progress.soundOn;
+  globalThis.window = undefined;
+
+  try {
+    game.AudioEngine.dispose();
+    game.state.progress.soundOn = false;
+
+    const cueCalls = [
+      () => game.AudioEngine.click(),
+      () => game.AudioEngine.rotatePrism(1, 0),
+      () => game.AudioEngine.linkBeam(2),
+      () => game.AudioEngine.receptorActivate(),
+      () => game.AudioEngine.step(),
+      () => game.AudioEngine.exactMatchRefund(),
+      () => game.AudioEngine.wallBump(),
+      () => game.AudioEngine.lockedExit(),
+      () => game.AudioEngine.tremorWarn(),
+      () => game.AudioEngine.tremorStrike(),
+      () => game.AudioEngine.hazardWarn(0.5),
+      () => game.AudioEngine.disruption(),
+      () => game.AudioEngine.sentryAlert(),
+      () => game.AudioEngine.win(true),
+      () => game.AudioEngine.lose("hazard")
+    ];
+    for (const invoke of cueCalls) {
+      assert.doesNotThrow(invoke);
+    }
+
+    // Gameplay feedback events deliver visual + SR equivalents without audio
+    game.loadLevel(2);
+    game.state.screen = "game";
+    game.state.disruptionTimer = 0.01;
+    game.updateLaserDisruptions(0.05);
+    assert.equal(game.state.lastVisualCue.kind, "disruption");
+    assert.ok(game.state.lastSrAnnouncement.message.includes("CORE SURGE"));
+
+    game.triggerGameOverSequence();
+    assert.equal(game.state.damageFlash, 1);
+    assert.ok(game.state.floatingTexts.some((t) => t.text === "SIGNAL LOST"));
+  } finally {
+    game.AudioEngine.dispose();
+    globalThis.window = prevWin;
+    game.state.progress.soundOn = prevSound;
+  }
+});
