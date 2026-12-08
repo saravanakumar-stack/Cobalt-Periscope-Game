@@ -475,6 +475,7 @@ function cacheDom() {
   dom.hudNodesBar = document.getElementById("hud-nodes-bar");
   dom.hudPrismDirs = document.getElementById("hud-prism-dirs");
   dom.hudTremor = document.getElementById("hud-tremor");
+  dom.hudTremorBox = document.getElementById("hud-tremor-box");
   dom.hudTremorBar = document.getElementById("hud-tremor-bar");
   dom.btnHudUndo = document.getElementById("btn-hud-undo");
   dom.btnHudPause = document.getElementById("btn-hud-pause");
@@ -2839,6 +2840,14 @@ function triggerMagneticTremor() {
     state.lastShiftedIds.push(node.id);
     state.tremorWaves.push({ x: node.x + 0.5, y: node.y + 0.5, radius: 0.3, alpha: 0.95 });
     spawnBurst(node.x + 0.5, node.y + 0.5, "#c04dff", 20, 3.6);
+    state.floatingTexts.push({
+      x: node.x + 0.5,
+      y: node.y + 0.12,
+      text: `${node.id} SHIFTED`,
+      color: "#e4a8ff",
+      life: 1.0,
+      maxLife: 1.0
+    });
   });
 
   AudioEngine.tremorStrike();
@@ -3023,6 +3032,25 @@ function restartLevel() {
 // ----------------------------------------------------------------------------
 // HUD UPDATES (WITH ANIMATED PROGRESS BARS)
 // ----------------------------------------------------------------------------
+function getTremorStatusInfo() {
+  if (!state.level || !state.level.tremorConfig.enabled) {
+    return { phase: "inactive", label: "INACTIVE" };
+  }
+  if (state.laserDisrupted) {
+    return { phase: "disrupted", label: `DISRUPTED (${state.disruptionRemaining.toFixed(1)}s)` };
+  }
+  if (state.tremorFlashTimer > 0) {
+    return { phase: "shifted", label: "TREMOR SHIFT!" };
+  }
+  if (state.tremorWarning) {
+    return { phase: "warning", label: `WARNING (${state.tremorTimer.toFixed(1)}s)` };
+  }
+  const extra = state.level.disruptionConfig.enabled
+    ? ` | SURGE ${Math.ceil(state.disruptionTimer)}s`
+    : "";
+  return { phase: "stable", label: `STABLE (${Math.ceil(state.tremorTimer)}s)${extra}` };
+}
+
 function updateHUD() {
   if (!state.level || !dom.hudLevelName) return;
 
@@ -3090,30 +3118,31 @@ function updateHUD() {
     dom.btnHudUndo.disabled = state.paused || state.ended || state.undoStack.length === 0;
   }
 
+  const tremorInfo = getTremorStatusInfo();
   dom.hudTremor.className = "hud-value";
-  if (!state.level.tremorConfig.enabled) {
-    dom.hudTremor.textContent = "INACTIVE";
+  if (dom.hudTremorBox) {
+    dom.hudTremorBox.classList.remove("hud-tremor-warn", "hud-tremor-active");
+  }
+
+  if (tremorInfo.phase === "inactive") {
+    dom.hudTremor.textContent = tremorInfo.label;
     dom.hudTremor.classList.add("status-ok");
     if (dom.hudTremorBar) dom.hudTremorBar.style.width = "0%";
   } else {
     const interval = state.level.tremorConfig.interval;
     const chargePct = Math.max(0, Math.min(100, ((interval - state.tremorTimer) / interval) * 100));
     if (dom.hudTremorBar) dom.hudTremorBar.style.width = `${chargePct}%`;
+    dom.hudTremor.textContent = tremorInfo.label;
 
-    if (state.laserDisrupted) {
-      dom.hudTremor.textContent = `DISRUPTED (${state.disruptionRemaining.toFixed(1)}s)`;
+    if (tremorInfo.phase === "disrupted") {
       dom.hudTremor.classList.add("status-danger");
-    } else if (state.tremorFlashTimer > 0) {
-      dom.hudTremor.textContent = "TREMOR SHIFT!";
+    } else if (tremorInfo.phase === "shifted") {
       dom.hudTremor.classList.add("status-tremor");
-    } else if (state.tremorWarning) {
-      dom.hudTremor.textContent = `WARNING (${state.tremorTimer.toFixed(1)}s)`;
+      if (dom.hudTremorBox) dom.hudTremorBox.classList.add("hud-tremor-active");
+    } else if (tremorInfo.phase === "warning") {
       dom.hudTremor.classList.add("status-warn");
+      if (dom.hudTremorBox) dom.hudTremorBox.classList.add("hud-tremor-warn");
     } else {
-      const extra = state.level.disruptionConfig.enabled
-        ? ` | SURGE ${Math.ceil(state.disruptionTimer)}s`
-        : "";
-      dom.hudTremor.textContent = `STABLE (${Math.ceil(state.tremorTimer)}s)${extra}`;
       dom.hudTremor.classList.add("status-ok");
     }
   }
@@ -4768,6 +4797,7 @@ if (typeof module !== "undefined" && module.exports) {
     getHazardVisualState,
     getHazardIndicatorConfig,
     getHazardGraceRatio,
+    getTremorStatusInfo,
     updateMagneticTremors,
     triggerMagneticTremor,
     updateLaserDisruptions,

@@ -125,3 +125,19 @@ test("Task 55: getHazardIndicatorConfig provides distinct labels and colors for 
   assert.notEqual(safe.borderColor, warn.borderColor);
   assert.notEqual(warn.borderColor, rec.borderColor);
 });
+
+test("Task 56: getTremorStatusInfo reflects inactive, stable, warning, and shifted states", () => {
+  game.state.screen = "game";
+  game.loadLevel(0);
+  assert.equal(game.getTremorStatusInfo().phase, "inactive");
+
+  game.loadLevel(1);
+  assert.equal(game.getTremorStatusInfo().phase, "stable");
+
+  game.updateMagneticTremors(game.state.level.tremorConfig.interval - 2.0);
+  assert.equal(game.getTremorStatusInfo().phase, "warning");
+
+  game.triggerMagneticTremor();
+  assert.equal(game.getTremorStatusInfo().phase, "shifted");
+  assert.ok(game.state.lastShiftedIds.length >= 1);
+});

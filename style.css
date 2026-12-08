@@ -979,6 +979,16 @@ body {
   color: var(--danger);
 }
 
+#hud-tremor-box.hud-tremor-warn {
+  border-left: 2px solid var(--warning);
+  padding-left: 8px;
+}
+
+#hud-tremor-box.hud-tremor-active {
+  border-left: 2px solid var(--purple-tremor);
+  padding-left: 8px;
+}
+
 .hud-moves-low {
   color: var(--warning);
 }
