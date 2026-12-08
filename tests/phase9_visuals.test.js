@@ -126,3 +126,20 @@ test("Task 65: getHazardPulse stays bounded and stabilizes under reducedMotion a
   assert.equal(game.getHazardPulse(2, true, 0), game.getHazardPulse(2, true, 1.3));
   game.state.progress.reducedMotion = false;
 });
+
+test("Task 66: stepSentryAnimations smoothly interpolates sentry visualAngle on turnarounds", () => {
+  game.state.screen = "game";
+  game.loadLevel(0);
+  game.state.progress.reducedMotion = false;
+  const s = game.state.sentries[0];
+  s.visualAngle = 0;
+  s.angle = Math.PI / 2;
+
+  game.stepSentryAnimations(s, 0.05);
+  assert.ok(s.visualAngle > 0 && s.visualAngle < Math.PI / 2);
+
+  game.state.progress.reducedMotion = true;
+  game.stepSentryAnimations(s, 0.016);
+  assert.equal(s.visualAngle, Math.PI / 2);
+  game.state.progress.reducedMotion = false;
+});

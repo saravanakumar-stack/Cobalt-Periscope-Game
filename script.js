@@ -1696,6 +1696,7 @@ function loadLevel(levelIndex) {
       prevX: wp0[0],
       prevY: wp0[1],
       angle: initAngle,
+      visualAngle: initAngle,
       scanPulse: Math.random() * Math.PI * 2,
       detectFlash: 0,
       detectNotified: false,
@@ -2686,6 +2687,16 @@ function updateSentryAlertState(sentry, spotted, dt) {
   }
 }
 
+function stepSentryAnimations(sentry, dt) {
+  const reduced = isReducedMotionActive();
+  const target = sentry.angle || 0;
+  const current = typeof sentry.visualAngle === "number" ? sentry.visualAngle : target;
+  let diff = target - current;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  sentry.visualAngle = current + diff * (reduced ? 1 : Math.min(1, dt * 14));
+}
+
 function updateEnemyPatrols(dt) {
   const safeDt = Math.max(0, Number(dt) || 0);
   if (safeDt <= 0) return;
@@ -2739,6 +2750,7 @@ function updateEnemyPatrols(dt) {
         remainingStep = 0;
       }
     }
+    stepSentryAnimations(sentry, safeDt);
   });
 }
 
@@ -4665,9 +4677,10 @@ function renderSentry(ctx, sentry, ts) {
   ctx.fill();
 
   // Volumetric Directional Scanner Wedge (colored & styled by alertState)
+  const renderAngle = typeof sentry.visualAngle === "number" ? sentry.visualAngle : sentry.angle;
   ctx.save();
   ctx.translate(cx, cy);
-  ctx.rotate(sentry.angle);
+  ctx.rotate(renderAngle);
   const coneRadius = sentry.alertState === "alert" ? r * 3.1 : r * 2.5;
   const scanGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, coneRadius);
   scanGrad.addColorStop(0, visionStyle.coneInner);
@@ -4719,8 +4732,8 @@ function renderSentry(ctx, sentry, ts) {
 
   // Glowing crimson optic sensor eye oriented toward direction of motion
   const eyePulse = 0.82 + Math.sin(sentry.scanPulse) * 0.18;
-  const ex = cx + Math.cos(sentry.angle) * r * 0.25;
-  const ey = cy + Math.sin(sentry.angle) * r * 0.25;
+  const ex = cx + Math.cos(renderAngle) * r * 0.25;
+  const ey = cy + Math.sin(renderAngle) * r * 0.25;
   ctx.fillStyle = `rgba(255, 65, 95, ${eyePulse})`;
   ctx.beginPath();
   ctx.arc(ex, ey, r * 0.25, 0, Math.PI * 2);
@@ -4964,6 +4977,7 @@ if (typeof module !== "undefined" && module.exports) {
     traceRayFromGrid,
     computePreviewBeamSegments,
     updateEnemyPatrols,
+    stepSentryAnimations,
     hasTileLineOfSight,
     isPlayerInSentryVision,
     updateSentryAlertState,
