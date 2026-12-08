@@ -214,3 +214,30 @@ test("Task 103: AudioEngine.sentryAlert fires radar chirp once per detection cyc
     game.state.progress.volume = prevVol;
   }
 });
+
+test("Task 104: AudioEngine.win layers harmonic fanfare and extends cadence on final sector", () => {
+  const prevWin = globalThis.window;
+  const prevSound = game.state.progress.soundOn;
+  const prevVol = game.state.progress.volume;
+  const harness = createMockAudioHarness();
+  globalThis.window = { AudioContext: harness.MockAudioContext };
+
+  try {
+    game.AudioEngine.ctx = null;
+    game.AudioEngine.resetAvailability();
+    game.state.progress.soundOn = true;
+    game.state.progress.volume = 0.8;
+
+    game.AudioEngine.win(false);
+    const stdCount = harness.createdOscillators.length;
+    game.AudioEngine.win(true);
+    const totalCount = harness.createdOscillators.length;
+    assert.equal(game.AudioEngine.lastCue, "win");
+    assert.ok(totalCount - stdCount > stdCount);
+  } finally {
+    game.AudioEngine.ctx = null;
+    globalThis.window = prevWin;
+    game.state.progress.soundOn = prevSound;
+    game.state.progress.volume = prevVol;
+  }
+});

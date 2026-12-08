@@ -459,11 +459,17 @@ const AudioEngine = {
     this.playTone(260, 140, 0.18, "sawtooth", 0.07);
   },
 
-  win() {
-    this.playTone(523.25, 523.25, 0.12, "triangle", 0.12, 0);
-    this.playTone(659.25, 659.25, 0.12, "triangle", 0.12, 0.1);
-    this.playTone(783.99, 783.99, 0.15, "triangle", 0.13, 0.2);
-    this.playTone(1046.5, 1046.5, 0.32, "sine", 0.15, 0.32);
+  win(isFinal = false) {
+    this.lastCue = "win";
+    this.playTone(130.81, 130.81, 0.25, "sine", 0.08, 0);
+    this.playTone(523.25, 523.25, 0.12, "triangle", 0.11, 0);
+    this.playTone(659.25, 659.25, 0.12, "triangle", 0.11, 0.09);
+    this.playTone(783.99, 783.99, 0.15, "triangle", 0.12, 0.18);
+    this.playTone(1046.5, 1046.5, 0.34, "sine", 0.14, 0.28);
+    if (isFinal) {
+      this.playTone(1318.51, 1318.51, 0.36, "sine", 0.1, 0.42);
+      this.playTone(1567.98, 1567.98, 0.42, "triangle", 0.11, 0.52);
+    }
   },
 
   lose() {
@@ -3441,8 +3447,9 @@ function triggerVictorySequence(isFinal = false) {
 function completeLevel() {
   if (state.ended) return;
   state.ended = true;
-  AudioEngine.win();
-  triggerVictorySequence(state.currentLevelIndex === LEVELS.length - 1);
+  const isFinal = state.currentLevelIndex === LEVELS.length - 1;
+  AudioEngine.win(isFinal);
+  triggerVictorySequence(isFinal);
 
   const lvlId = state.level.id;
   const prev = state.progress.completed[lvlId];
