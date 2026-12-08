@@ -50,3 +50,13 @@ test("Task 71: Instructions screen organizes field manual into Section A and Sec
   assert.match(html, /SECTION A \/\/ OPTICS/);
   assert.match(html, /SECTION B \/\/ HAZARDS/);
 });
+
+test("Task 72: Controls reference panel documents keyboard and touch actions", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  assert.match(html, /id="controls-reference-panel"/);
+  assert.match(html, /Shift\+1–4/);
+  assert.match(html, /Backspace/);
+  assert.match(html, /On-Screen D-Pad/);
+});
