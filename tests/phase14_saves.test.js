@@ -113,3 +113,38 @@ test("Task 112: resetAllProgress clears campaign progress/checkpoints, exits loc
     globalThis.localStorage = prevStorage;
   }
 });
+
+test("Task 113: exportSettingsJson and importSettingsJson round-trip preferences without overwriting progress", () => {
+  const prevStorage = globalThis.localStorage;
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v))
+  };
+
+  try {
+    game.state.progress = game.createDefaultProgress();
+    game.state.progress.unlockedLevel = 2;
+    game.state.progress.highContrast = true;
+    game.state.progress.volume = 0.55;
+    game.setAnimationIntensity("subtle");
+
+    const exported = game.exportSettingsJson();
+    game.state.progress.highContrast = false;
+    game.state.progress.volume = 0.9;
+    game.setAnimationIntensity("full");
+
+    const res = game.importSettingsJson(exported);
+    assert.equal(res.ok, true);
+    assert.equal(game.state.progress.highContrast, true);
+    assert.equal(game.state.progress.volume, 0.55);
+    assert.equal(game.state.progress.animationIntensity, "subtle");
+    assert.equal(game.state.progress.unlockedLevel, 2);
+
+    assert.equal(game.importSettingsJson("").ok, false);
+    assert.equal(game.importSettingsJson("{bad").ok, false);
+    assert.equal(game.importSettingsJson(JSON.stringify({ kind: "wrong", volume: 0.5 })).ok, false);
+  } finally {
+    globalThis.localStorage = prevStorage;
+  }
+});

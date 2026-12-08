@@ -881,6 +881,77 @@ function saveProgress() {
   }
 }
 
+function exportSettingsJson() {
+  return JSON.stringify(
+    {
+      kind: "cobalt_periscope_settings",
+      version: SAVE_SCHEMA_VERSION,
+      settings: {
+        soundOn: Boolean(state.progress.soundOn),
+        volume: clampVolume(state.progress.volume),
+        shakeOn: Boolean(state.progress.shakeOn),
+        particlesOn: state.progress.particlesOn !== false,
+        reducedMotion: isReducedMotionActive(),
+        animationIntensity: getAnimationIntensity(),
+        highContrast: isHighContrastActive(),
+        touchMode: ["auto", "on", "off"].includes(state.progress.touchMode) ? state.progress.touchMode : "auto"
+      }
+    },
+    null,
+    2
+  );
+}
+
+function importSettingsJson(rawText) {
+  if (typeof rawText !== "string" || !rawText.trim()) {
+    return { ok: false, error: "Settings JSON cannot be empty." };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch (err) {
+    return { ok: false, error: "Malformed settings JSON." };
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { ok: false, error: "Settings payload must be a JSON object." };
+  }
+  if (parsed.kind && parsed.kind !== "cobalt_periscope_settings" && parsed.kind !== "cobalt_periscope_save") {
+    return { ok: false, error: `Unsupported settings bundle type: ${parsed.kind}` };
+  }
+
+  const src = parsed.settings && typeof parsed.settings === "object" && !Array.isArray(parsed.settings)
+    ? parsed.settings
+    : parsed;
+  const knownKeys = ["soundOn", "volume", "shakeOn", "particlesOn", "reducedMotion", "animationIntensity", "highContrast", "touchMode"];
+  if (!knownKeys.some((k) => Object.prototype.hasOwnProperty.call(src, k))) {
+    return { ok: false, error: "No valid settings fields found." };
+  }
+
+  const reduced = src.reducedMotion !== undefined ? Boolean(src.reducedMotion) : isReducedMotionActive();
+  let intensity = ["full", "subtle", "minimal"].includes(src.animationIntensity)
+    ? src.animationIntensity
+    : (reduced ? "minimal" : getAnimationIntensity());
+  if (reduced) intensity = "minimal";
+
+  state.progress.soundOn = src.soundOn !== undefined ? Boolean(src.soundOn) : state.progress.soundOn;
+  state.progress.volume = src.volume !== undefined ? clampVolume(src.volume) : state.progress.volume;
+  state.progress.shakeOn = src.shakeOn !== undefined ? Boolean(src.shakeOn) : state.progress.shakeOn;
+  state.progress.particlesOn = src.particlesOn !== undefined ? Boolean(src.particlesOn) : state.progress.particlesOn;
+  state.progress.reducedMotion = reduced || intensity === "minimal";
+  state.progress.animationIntensity = intensity;
+  state.progress.highContrast = src.highContrast !== undefined ? Boolean(src.highContrast) : state.progress.highContrast;
+  if (["auto", "on", "off"].includes(src.touchMode)) {
+    state.progress.touchMode = src.touchMode;
+  }
+
+  saveProgress();
+  syncSoundUI();
+  syncSettingsUI();
+  applyAccessibilityPreferences();
+  syncTouchControlsVisibility();
+  return { ok: true, settings: JSON.parse(exportSettingsJson()).settings };
+}
+
 // ----------------------------------------------------------------------------
 // 1. GAME INITIALIZATION
 // ----------------------------------------------------------------------------
@@ -1962,6 +2033,7 @@ function syncSettingsUI() {
 }
 
 function syncTouchControlsVisibility() {
+  if (!dom.touchControls) return;
   dom.touchControls.classList.remove("auto-visible", "force-visible");
   if (state.progress.touchMode === "on") {
     dom.touchControls.classList.add("force-visible");
@@ -5750,6 +5822,8 @@ if (typeof module !== "undefined" && module.exports) {
     sanitizeCompletedRecords,
     validateSaveData,
     migrateSaveData,
+    exportSettingsJson,
+    importSettingsJson,
     HAZARD_GRACE_DURATION,
     DIR_VECTORS,
     TILE_WALL,
