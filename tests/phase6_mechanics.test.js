@@ -182,3 +182,29 @@ test("Task 37: validatePuzzleState detects and optionally repairs inconsistent p
   game.validatePuzzleState(true);
   assert.equal(game.validatePuzzleState(false).valid, true);
 });
+
+test("Task 38: restartLevel clears transient puzzle/FX state while preserving player progress and settings", () => {
+  game.state.progress.unlockedLevel = 2;
+  game.state.progress.completed = { 1: { bestMovesLeft: 12, bestRefunds: 2, bestTime: 22.5, bestStars: 3 } };
+  game.state.progress.highContrast = true;
+
+  game.state.screen = "game";
+  game.loadLevel(0);
+  game.rotatePrism("P1", 1);
+  game.movePlayer(1, 0);
+  game.state.hoverNodeId = "P1";
+  game.state.receptorActivationAnim = 0.8;
+  game.state.lastShiftedIds = ["P1"];
+
+  game.restartLevel();
+  assert.equal(game.state.hoverNodeId, null);
+  assert.equal(game.state.receptorActivationAnim, 0);
+  assert.deepEqual(game.state.lastShiftedIds, []);
+  assert.equal(game.validatePuzzleState(false).valid, true);
+
+  // Saved progress & settings remain intact
+  assert.equal(game.state.progress.unlockedLevel, 2);
+  assert.equal(game.state.progress.completed[1].bestStars, 3);
+  assert.equal(game.state.progress.highContrast, true);
+  game.state.progress.highContrast = false;
+});

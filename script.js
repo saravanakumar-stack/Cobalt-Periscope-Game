@@ -1638,6 +1638,7 @@ function loadLevel(levelIndex) {
 
   state.fxParticles = [];
   state.floatingTexts = [];
+  state.hoverNodeId = null;
   state.toastTimer = 0;
   if (dom.canvasToast) {
     dom.canvasToast.classList.add("hidden");
@@ -1657,6 +1658,7 @@ function loadLevel(levelIndex) {
   buildHudPrismChips();
   buildTouchPrismButtons();
   calculatePeriscopeBeams();
+  validatePuzzleState(true);
   resizeCanvas();
   updateHUD();
 }
