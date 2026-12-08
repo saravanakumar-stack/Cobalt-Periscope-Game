@@ -168,3 +168,15 @@ test("Task 47: validateUndoSnapshot rejects corrupted, cross-level, or pre-tremo
   assert.equal(game.validateUndoSnapshot(validSnap), false);
   assert.equal(game.undoLastAction(), false);
 });
+
+test("Task 48: shouldConfirmRestart prompts only when active mission progress exists", () => {
+  game.state.screen = "game";
+  game.loadLevel(0);
+  assert.equal(game.shouldConfirmRestart(), false);
+
+  game.movePlayer(1, 0);
+  assert.equal(game.shouldConfirmRestart(), true);
+
+  game.triggerGameOver("Lost");
+  assert.equal(game.shouldConfirmRestart(), false);
+});

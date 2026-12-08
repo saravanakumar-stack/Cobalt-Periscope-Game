@@ -265,6 +265,7 @@ const state = {
   floatingTexts: [],
   toastTimer: 0,
   lastFocusedElement: null,
+  confirmAction: null,
   transitionTimeout: null,
   transitionHideTimeout: null,
   transitionToken: 0,
@@ -532,6 +533,12 @@ function cacheDom() {
   dom.btnVictoryReplay = document.getElementById("btn-victory-replay");
   dom.btnVictoryLevels = document.getElementById("btn-victory-levels");
   dom.btnVictoryMenu = document.getElementById("btn-victory-menu");
+
+  dom.modalConfirm = document.getElementById("modal-confirm");
+  dom.confirmTitle = document.getElementById("confirm-title");
+  dom.confirmMessage = document.getElementById("confirm-message");
+  dom.btnConfirmAccept = document.getElementById("btn-confirm-accept");
+  dom.btnConfirmCancel = document.getElementById("btn-confirm-cancel");
 }
 
 // ----------------------------------------------------------------------------
@@ -804,7 +811,7 @@ function bindUIEvents() {
 
   dom.btnHudRestart.addEventListener("click", () => {
     AudioEngine.click();
-    restartLevel();
+    requestRestartWithConfirmation();
   });
 
   dom.btnHudSound.addEventListener("click", toggleSound);
@@ -824,7 +831,7 @@ function bindUIEvents() {
   dom.btnPauseRestart.addEventListener("click", () => {
     AudioEngine.click();
     dom.modalPause.classList.add("hidden");
-    restartLevel();
+    requestRestartWithConfirmation();
   });
 
   dom.btnPauseInstructions.addEventListener("click", () => {
@@ -902,6 +909,24 @@ function bindUIEvents() {
     returnToMainMenu();
   });
 
+  if (dom.btnConfirmAccept) {
+    dom.btnConfirmAccept.addEventListener("click", () => {
+      AudioEngine.click();
+      const cb = state.confirmAction;
+      state.confirmAction = null;
+      closeModal(dom.modalConfirm, false);
+      if (typeof cb === "function") cb();
+    });
+  }
+
+  if (dom.btnConfirmCancel) {
+    dom.btnConfirmCancel.addEventListener("click", () => {
+      AudioEngine.click();
+      state.confirmAction = null;
+      closeModal(dom.modalConfirm);
+    });
+  }
+
   // Keyboard Controls
   window.addEventListener("keydown", handleKeyDown);
   document.addEventListener("visibilitychange", handleVisibilityChange);
@@ -946,7 +971,8 @@ function isAnyModalOpen() {
     isModalOpen(dom.modalPause) ||
     isModalOpen(dom.modalComplete) ||
     isModalOpen(dom.modalGameOver) ||
-    isModalOpen(dom.modalVictory)
+    isModalOpen(dom.modalVictory) ||
+    isModalOpen(dom.modalConfirm)
   );
 }
 
@@ -989,6 +1015,15 @@ function handleKeyDown(e) {
     const activeModal = getActiveModal();
     if (activeModal) {
       trapModalTabFocus(e, activeModal);
+    }
+    return;
+  }
+
+  if (isModalOpen(dom.modalConfirm)) {
+    if (key === "escape" && !e.repeat) {
+      e.preventDefault();
+      state.confirmAction = null;
+      closeModal(dom.modalConfirm);
     }
     return;
   }
@@ -1036,7 +1071,7 @@ function handleKeyDown(e) {
     if (canRestart) {
       e.preventDefault();
       hideAllGameplayModals();
-      restartLevel();
+      requestRestartWithConfirmation();
     }
     return;
   }
@@ -1236,7 +1271,8 @@ function getActiveModal() {
     dom.modalPause,
     dom.modalComplete,
     dom.modalGameOver,
-    dom.modalVictory
+    dom.modalVictory,
+    dom.modalConfirm
   ];
   return modals.find((m) => isModalOpen(m)) || null;
 }
@@ -1292,6 +1328,8 @@ function hideAllGameplayModals() {
   dom.modalComplete.classList.add("hidden");
   dom.modalGameOver.classList.add("hidden");
   dom.modalVictory.classList.add("hidden");
+  if (dom.modalConfirm) dom.modalConfirm.classList.add("hidden");
+  state.confirmAction = null;
   state.lastFocusedElement = null;
 }
 
@@ -2846,6 +2884,37 @@ function triggerGameOver(reason) {
     dom.btnGameOverCheckpoint.classList.toggle("hidden", !hasCp);
   }
   openModal(dom.modalGameOver);
+}
+
+function shouldConfirmRestart() {
+  if (!state.level || state.ended) return false;
+  return state.movesTaken > 0 || state.prismRotations > 0;
+}
+
+function openConfirmDialog({ title, message, confirmLabel = "CONFIRM", onConfirm }) {
+  if (!dom.modalConfirm || !dom.confirmTitle || !dom.confirmMessage || !dom.btnConfirmAccept) {
+    if (typeof onConfirm === "function") onConfirm();
+    return false;
+  }
+  dom.confirmTitle.textContent = title || "CONFIRM ACTION";
+  dom.confirmMessage.textContent = message || "Are you sure you want to proceed?";
+  dom.btnConfirmAccept.textContent = confirmLabel;
+  state.confirmAction = onConfirm || null;
+  openModal(dom.modalConfirm);
+  return true;
+}
+
+function requestRestartWithConfirmation() {
+  if (!shouldConfirmRestart()) {
+    restartLevel();
+    return false;
+  }
+  return openConfirmDialog({
+    title: "RESTART SECTOR?",
+    message: "Your current moves, prism alignments, and checkpoint for this sector run will be reset.",
+    confirmLabel: "RESTART",
+    onConfirm: () => restartLevel()
+  });
 }
 
 // ----------------------------------------------------------------------------
@@ -4479,6 +4548,9 @@ if (typeof module !== "undefined" && module.exports) {
     updateLaserDisruptions,
     completeLevel,
     triggerGameOver,
+    shouldConfirmRestart,
+    openConfirmDialog,
+    requestRestartWithConfirmation,
     restartLevel,
     clearLevelTransition,
     playLevelTransition,
