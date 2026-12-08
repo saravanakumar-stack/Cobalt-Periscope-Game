@@ -101,3 +101,19 @@ test("Task 75: resetAllProgress clears progression/stats while keeping user pref
   game.state.progress.highContrast = false;
   game.state.progress.volume = 0.8;
 });
+
+test("Task 76: showToast respects notification priority so info does not clobber active danger alerts", () => {
+  game.state.screen = "game";
+  game.loadLevel(0);
+
+  assert.equal(game.showToast("BEAM LOST!", "danger", 2.0), true);
+  assert.equal(game.state.lastNotification.msg, "BEAM LOST!");
+
+  // Lower-priority info toast blocked while danger toast is active
+  assert.equal(game.showToast("Audio: ON", "info", 1.4), false);
+  assert.equal(game.state.lastNotification.msg, "BEAM LOST!");
+
+  // Equal or higher priority replaces cleanly
+  assert.equal(game.showToast("CRITICAL", "danger", 1.5), true);
+  assert.equal(game.state.lastNotification.msg, "CRITICAL");
+});

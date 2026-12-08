@@ -268,6 +268,8 @@ const state = {
   fxParticles: [],
   floatingTexts: [],
   toastTimer: 0,
+  toastPriority: 0,
+  lastNotification: null,
   lastFocusedElement: null,
   confirmAction: null,
   confirmCancelAction: null,
@@ -1704,13 +1706,28 @@ function renderLevelSelectCards() {
   });
 }
 
-function showToast(msg, variant = "info", duration = 2.4) {
-  if (!dom.canvasToast) return;
+function getToastPriority(variant) {
+  if (variant === "danger") return 2;
+  if (variant === "warn") return 1;
+  return 0;
+}
+
+function showToast(msg, variant = "info", duration = 2.4, priority = null) {
+  const nextPriority = priority !== null ? priority : getToastPriority(variant);
+  if (state.toastTimer > 0.35 && nextPriority < (state.toastPriority || 0)) {
+    return false;
+  }
+
+  state.toastPriority = nextPriority;
+  state.toastTimer = duration;
+  state.lastNotification = { msg, variant, priority: nextPriority };
+
+  if (!dom.canvasToast) return true;
   dom.canvasToast.textContent = msg;
   dom.canvasToast.className = "canvas-toast";
   if (variant === "warn") dom.canvasToast.classList.add("warn");
   if (variant === "danger") dom.canvasToast.classList.add("danger");
-  state.toastTimer = duration;
+  return true;
 }
 
 // ----------------------------------------------------------------------------
@@ -1857,6 +1874,8 @@ function loadLevel(levelIndex) {
   state.undoStack = [];
   state.hoverNodeId = null;
   state.toastTimer = 0;
+  state.toastPriority = 0;
+  state.lastNotification = null;
   if (dom.canvasToast) {
     dom.canvasToast.classList.add("hidden");
   }
@@ -3518,7 +3537,9 @@ function updateGame(dt) {
   if (state.toastTimer > 0) {
     state.toastTimer -= dt;
     if (state.toastTimer <= 0) {
-      dom.canvasToast.classList.add("hidden");
+      state.toastTimer = 0;
+      state.toastPriority = 0;
+      if (dom.canvasToast) dom.canvasToast.classList.add("hidden");
     }
   }
 
@@ -5119,6 +5140,7 @@ if (typeof module !== "undefined" && module.exports) {
     computeAggregateStats,
     buildLevelCardModel,
     getPrimaryStartLabel,
+    showToast,
     formatProgressSummary,
     loadLevel,
     movePlayer,
