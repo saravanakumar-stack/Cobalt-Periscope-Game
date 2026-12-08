@@ -36,6 +36,7 @@ body {
   color: var(--text-main);
   font-family: var(--font-sans);
   overflow: hidden;
+  overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
 }
@@ -48,6 +49,7 @@ body {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  overscroll-behavior: none;
   background:
     radial-gradient(circle at 18% 18%, rgba(29, 122, 252, 0.16), transparent 45%),
     radial-gradient(circle at 82% 82%, rgba(0, 208, 255, 0.13), transparent 45%),
@@ -309,6 +311,7 @@ body {
   background: linear-gradient(180deg, rgba(20, 41, 79, 0.92) 0%, rgba(9, 22, 46, 0.96) 100%);
   box-shadow: inset 0 1px 0 rgba(226, 232, 240, 0.16);
   cursor: pointer;
+  touch-action: manipulation;
   transition: transform 0.12s ease, border-color 0.18s ease, box-shadow 0.2s ease, filter 0.18s ease;
 }
 
@@ -1142,6 +1145,7 @@ kbd {
   background: radial-gradient(circle at center, #08152c 0%, #02050d 100%);
   box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.72);
   overflow: hidden;
+  touch-action: none;
 }
 
 #gameCanvas {
@@ -1204,6 +1208,7 @@ kbd {
   grid-template-columns: repeat(3, 46px);
   grid-template-rows: repeat(3, 44px);
   gap: 5px;
+  touch-action: none;
 }
 
 .dpad-btn {

@@ -1005,6 +1005,9 @@ function bindUIEvents() {
   dom.canvas.addEventListener("pointerleave", () => {
     state.hoverNodeId = null;
   });
+  dom.canvas.addEventListener("touchmove", (e) => {
+    if (state.screen === "game") e.preventDefault();
+  }, { passive: false });
   dom.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
   // Mobile D-Pad (supports both snappy pointerdown and accessible/synthetic click without double-stepping)

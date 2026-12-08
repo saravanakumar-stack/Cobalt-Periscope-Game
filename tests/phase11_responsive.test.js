@@ -23,3 +23,10 @@ test("Task 81: toggleTouchRotateDir switches between CW (+1) and CCW (-1) for to
   assert.equal(game.toggleTouchRotateDir(), -1);
   assert.equal(game.toggleTouchRotateDir(), 1);
 });
+
+test("Task 82: Mobile gesture conflict prevention locks overscroll and canvas touch-action", () => {
+  const css = fs.readFileSync(path.join(__dirname, "..", "style.css"), "utf8");
+  assert.match(css, /overscroll-behavior:\s*none/);
+  assert.match(css, /\.canvas-stage\s*\{[^}]*touch-action:\s*none/s);
+  assert.match(css, /\.dpad\s*\{[^}]*touch-action:\s*none/s);
+});
