@@ -268,7 +268,7 @@ const AudioEngine = {
   ctx: null,
 
   ensureContext() {
-    if (!state.progress.soundOn) return null;
+    if (!state.progress.soundOn || typeof window === "undefined") return null;
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (AudioCtx) {
