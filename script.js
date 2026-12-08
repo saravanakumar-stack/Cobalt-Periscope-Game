@@ -1322,6 +1322,12 @@ function buildTouchPrismButtons() {
         rotatePrism(node.id, 1);
       }
     });
+    btn.addEventListener("pointerenter", () => {
+      state.hoverNodeId = node.id;
+    });
+    btn.addEventListener("pointerleave", () => {
+      if (state.hoverNodeId === node.id) state.hoverNodeId = null;
+    });
     dom.prismTouchButtons.appendChild(btn);
   });
 }
@@ -1544,14 +1550,16 @@ function calculatePeriscopeBeams() {
   }
 }
 
-function traceBeamFromNode(sourceNode, queue, emittedNodes) {
-  let cx = sourceNode.x;
-  let cy = sourceNode.y;
-  let { dx, dy } = DIR_VECTORS[sourceNode.dir];
+function traceRayFromGrid(startX, startY, dirIndex, callbacks = {}) {
+  let cx = startX;
+  let cy = startY;
+  let { dx, dy } = DIR_VECTORS[dirIndex];
 
   let segStartX = cx + 0.5;
   let segStartY = cy + 0.5;
   const visitedRayStates = new Set();
+  const segments = [];
+  const reflections = [];
 
   for (let step = 0; step < 64; step++) {
     const stateKey = `${cx},${cy},${dx},${dy}`;
@@ -1562,18 +1570,17 @@ function traceBeamFromNode(sourceNode, queue, emittedNodes) {
     const ny = cy + dy;
 
     if (nx < 0 || nx >= state.cols || ny < 0 || ny >= state.rows) {
-      state.beamSegments.push({ x1: segStartX, y1: segStartY, x2: cx + 0.5, y2: cy + 0.5 });
+      segments.push({ x1: segStartX, y1: segStartY, x2: cx + 0.5, y2: cy + 0.5 });
       break;
     }
 
     const tile = state.grid[ny][nx];
 
-    // Wall or Crystal stops beam (Crystals emit shimmering crystal impact particles!)
     if (tile === TILE_WALL || tile === TILE_CRYSTAL) {
       const hitX = cx + 0.5 + dx * 0.5;
       const hitY = cy + 0.5 + dy * 0.5;
-      state.beamSegments.push({ x1: segStartX, y1: segStartY, x2: hitX, y2: hitY });
-      state.beamReflections.push({
+      segments.push({ x1: segStartX, y1: segStartY, x2: hitX, y2: hitY });
+      reflections.push({
         x: hitX,
         y: hitY,
         kind: tile === TILE_CRYSTAL ? "crystal" : "impact"
@@ -1583,33 +1590,24 @@ function traceBeamFromNode(sourceNode, queue, emittedNodes) {
 
     const hitNode = state.periscopes.find((p) => p.x === nx && p.y === ny);
     if (hitNode) {
-      state.beamSegments.push({ x1: segStartX, y1: segStartY, x2: nx + 0.5, y2: ny + 0.5 });
-      state.beamReflections.push({ x: nx + 0.5, y: ny + 0.5, kind: "node" });
-      if (!state.laserDisrupted) {
-        hitNode.linked = true;
-      }
-      if (!emittedNodes.has(hitNode.id)) {
-        emittedNodes.add(hitNode.id);
-        queue.push(hitNode);
-      }
+      segments.push({ x1: segStartX, y1: segStartY, x2: nx + 0.5, y2: ny + 0.5 });
+      reflections.push({ x: nx + 0.5, y: ny + 0.5, kind: "node" });
+      if (callbacks.onHitNode) callbacks.onHitNode(hitNode);
       break;
     }
 
     if (tile === TILE_RECEPTOR) {
-      state.beamSegments.push({ x1: segStartX, y1: segStartY, x2: nx + 0.5, y2: ny + 0.5 });
-      state.beamReflections.push({ x: nx + 0.5, y: ny + 0.5, kind: "receptor" });
-      state.receptorAligned = true;
-      if (!state.laserDisrupted) {
-        state.receptorPowered = true;
-      }
+      segments.push({ x1: segStartX, y1: segStartY, x2: nx + 0.5, y2: ny + 0.5 });
+      reflections.push({ x: nx + 0.5, y: ny + 0.5, kind: "receptor" });
+      if (callbacks.onReceptor) callbacks.onReceptor();
       break;
     }
 
     if (tile === TILE_MIRROR_FWD || tile === TILE_MIRROR_BACK) {
       const centerX = nx + 0.5;
       const centerY = ny + 0.5;
-      state.beamSegments.push({ x1: segStartX, y1: segStartY, x2: centerX, y2: centerY });
-      state.beamReflections.push({ x: centerX, y: centerY, kind: "mirror" });
+      segments.push({ x1: segStartX, y1: segStartY, x2: centerX, y2: centerY });
+      reflections.push({ x: centerX, y: centerY, kind: "mirror" });
 
       const nextDx = tile === TILE_MIRROR_FWD ? -dy : dy;
       const nextDy = tile === TILE_MIRROR_FWD ? -dx : dx;
@@ -1623,13 +1621,48 @@ function traceBeamFromNode(sourceNode, queue, emittedNodes) {
       continue;
     }
 
-    if (!state.laserDisrupted) {
-      state.illuminatedTiles.add(`${nx},${ny}`);
-    }
-
+    if (callbacks.onTileLit) callbacks.onTileLit(nx, ny);
     cx = nx;
     cy = ny;
   }
+
+  return { segments, reflections };
+}
+
+function traceBeamFromNode(sourceNode, queue, emittedNodes) {
+  const { segments, reflections } = traceRayFromGrid(sourceNode.x, sourceNode.y, sourceNode.dir, {
+    onHitNode(hitNode) {
+      if (!state.laserDisrupted) {
+        hitNode.linked = true;
+      }
+      if (!emittedNodes.has(hitNode.id)) {
+        emittedNodes.add(hitNode.id);
+        queue.push(hitNode);
+      }
+    },
+    onReceptor() {
+      state.receptorAligned = true;
+      if (!state.laserDisrupted) {
+        state.receptorPowered = true;
+      }
+    },
+    onTileLit(nx, ny) {
+      if (!state.laserDisrupted) {
+        state.illuminatedTiles.add(`${nx},${ny}`);
+      }
+    }
+  });
+
+  state.beamSegments.push(...segments);
+  state.beamReflections.push(...reflections);
+}
+
+function computePreviewBeamSegments(nodeId, delta = 1) {
+  const node = state.periscopes.find((p) => p.id === nodeId);
+  if (!node || !state.grid.length) return { nextDir: 0, segments: [], reflections: [] };
+  const nextDir = (node.dir + (delta >= 0 ? 1 : 3)) % 4;
+  const { segments, reflections } = traceRayFromGrid(node.x, node.y, nextDir);
+  return { nextDir, segments, reflections };
 }
 
 // ----------------------------------------------------------------------------
@@ -2257,6 +2290,11 @@ function renderGame() {
   // Render Electromagnetic Tremor Shockwaves
   renderTremorWaves(ctx, ts);
 
+  // Render Periscope Beam Preview when hovering a node
+  if (state.hoverNodeId && !state.paused && !state.ended) {
+    renderBeamPreview(ctx, ts);
+  }
+
   // Render Realistic Blue Laser Beams
   renderBeams(ctx, ts);
 
@@ -2782,6 +2820,58 @@ function renderReceptorTether(ctx, ts) {
   ctx.restore();
 }
 
+function renderBeamPreview(ctx, ts) {
+  const preview = computePreviewBeamSegments(state.hoverNodeId, 1);
+  if (!preview || preview.segments.length === 0) return;
+
+  ctx.save();
+  ctx.setLineDash([ts * 0.14, ts * 0.12]);
+  ctx.lineDashOffset = -state.time * 36;
+  ctx.strokeStyle = "rgba(186, 230, 253, 0.52)";
+  ctx.lineWidth = Math.max(1.8, ts * 0.065);
+  ctx.lineCap = "round";
+
+  preview.segments.forEach((seg) => {
+    ctx.beginPath();
+    ctx.moveTo(seg.x1 * ts, seg.y1 * ts);
+    ctx.lineTo(seg.x2 * ts, seg.y2 * ts);
+    ctx.stroke();
+  });
+
+  // Preview target reticle on terminal impact points
+  ctx.setLineDash([]);
+  preview.reflections.forEach((pt) => {
+    ctx.strokeStyle = pt.kind === "receptor" || pt.kind === "node"
+      ? "rgba(16, 232, 164, 0.75)"
+      : "rgba(186, 230, 253, 0.55)";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(pt.x * ts, pt.y * ts, ts * 0.14, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+
+  // Subtle next-direction badge near hovered node
+  const node = state.periscopes.find((p) => p.id === state.hoverNodeId);
+  if (node) {
+    const bx = (node.x + 0.5) * ts;
+    const by = (node.y + 0.12) * ts;
+    ctx.fillStyle = "rgba(4, 15, 36, 0.88)";
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.7)";
+    ctx.lineWidth = 1;
+    const bw = ts * 0.62;
+    const bh = ts * 0.24;
+    ctx.fillRect(bx - bw / 2, by - bh / 2, bw, bh);
+    ctx.strokeRect(bx - bw / 2, by - bh / 2, bw, bh);
+    ctx.fillStyle = "#bae6fd";
+    ctx.font = `800 ${Math.max(7, Math.floor(ts * 0.14))}px ${getMonoFont()}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`NEXT ${DIR_VECTORS[preview.nextDir].arrow}`, bx, by);
+  }
+
+  ctx.restore();
+}
+
 function renderBeams(ctx, ts) {
   if (state.beamSegments.length === 0) return;
 
@@ -3179,6 +3269,8 @@ if (typeof module !== "undefined" && module.exports) {
     rotatePrism,
     calculatePeriscopeBeams,
     traceBeamFromNode,
+    traceRayFromGrid,
+    computePreviewBeamSegments,
     updateEnemyPatrols,
     checkCollisions,
     updateMagneticTremors,

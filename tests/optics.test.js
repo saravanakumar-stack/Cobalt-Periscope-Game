@@ -185,3 +185,32 @@ test("Beam terminates cleanly at open grid boundary without wall", () => {
   assert.ok(game.state.illuminatedTiles.has("4,0"));
   assert.equal(game.state.beamSegments.length, 1);
 });
+
+test("computePreviewBeamSegments predicts rotated mirror path without mutating game state", () => {
+  setupCustomBoard(
+    [
+      "######",
+      "#P.\\.#",
+      "#..H.#",
+      "#..R.#",
+      "######"
+    ],
+    [{ id: "P1", x: 1, y: 1, dir: 0, emitter: true }],
+    { requiresReceptor: true }
+  );
+
+  // Currently P1 points UP -> hits wall, receptor is false, (3,2) is unlit
+  assert.equal(game.state.receptorPowered, false);
+  assert.equal(game.state.illuminatedTiles.has("3,2"), false);
+
+  const preview = game.computePreviewBeamSegments("P1", 1); // Next dir = RIGHT (1)
+  assert.equal(preview.nextDir, 1);
+  assert.equal(preview.segments.length, 2); // P1 -> '\' -> R
+  assert.equal(preview.reflections.some((r) => r.kind === "mirror"), true);
+  assert.equal(preview.reflections.some((r) => r.kind === "receptor"), true);
+
+  // Live state must remain completely untouched
+  assert.equal(game.state.periscopes[0].dir, 0);
+  assert.equal(game.state.receptorPowered, false);
+  assert.equal(game.state.illuminatedTiles.has("3,2"), false);
+});
