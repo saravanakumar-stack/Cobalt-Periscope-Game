@@ -36,3 +36,25 @@ test("Task 109: Save data versioning migrates legacy v1 payloads cleanly to sche
     globalThis.localStorage = prevStorage;
   }
 });
+
+test("Task 110: validateSaveData and sanitizeCompletedRecords reject malformed payloads and clamp record bounds", () => {
+  assert.equal(game.validateSaveData(null).valid, false);
+  assert.equal(game.validateSaveData([1, 2]).valid, false);
+  assert.equal(game.validateSaveData({ version: 99, unlockedLevel: 1 }).valid, false);
+  assert.equal(game.validateSaveData({ unlockedLevel: -5, completed: [] }).valid, false);
+
+  const ok = game.validateSaveData({
+    version: 2,
+    unlockedLevel: 3,
+    completed: {
+      "1": { bestMovesLeft: 9, bestRefunds: 2, bestTime: 18.4, bestStars: 5 },
+      "99": { bestMovesLeft: 1, bestStars: 3 },
+      "2": "bad-entry"
+    },
+    stats: { totalAttempts: 4, totalMoves: 40, totalRefunds: 3 }
+  });
+  assert.equal(ok.valid, true);
+  assert.equal(ok.normalized.completed["1"].bestStars, 3);
+  assert.equal(ok.normalized.completed["99"], undefined);
+  assert.equal(ok.normalized.completed["2"], undefined);
+});

@@ -714,6 +714,60 @@ function applyAccessibilityPreferences() {
   document.body.classList.toggle("high-contrast", isHighContrastActive());
 }
 
+function sanitizeCompletedRecords(rawCompleted) {
+  const sanitized = {};
+  if (!rawCompleted || typeof rawCompleted !== "object" || Array.isArray(rawCompleted)) {
+    return sanitized;
+  }
+  const validIds = new Set(LEVELS.map((l) => l.id));
+  for (const [key, entry] of Object.entries(rawCompleted)) {
+    const lvlId = Number(key);
+    if (!Number.isInteger(lvlId) || !validIds.has(lvlId)) continue;
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const bestMovesLeft = Math.max(0, Math.floor(Number(entry.bestMovesLeft) || 0));
+    const bestRefunds = Math.max(0, Math.floor(Number(entry.bestRefunds) || 0));
+    const rawStars = Number(entry.bestStars);
+    const bestStars = Number.isFinite(rawStars) ? Math.max(0, Math.min(3, Math.round(rawStars))) : 0;
+    const rawTime = Number(entry.bestTime);
+    const bestTime = Number.isFinite(rawTime) && rawTime > 0 ? Math.min(86400, rawTime) : null;
+    sanitized[lvlId] = { bestMovesLeft, bestRefunds, bestTime, bestStars };
+  }
+  return sanitized;
+}
+
+function validateSaveData(raw) {
+  const errors = [];
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    errors.push("Save payload must be a JSON object.");
+    return { valid: false, errors, normalized: null };
+  }
+  if (raw.version !== undefined) {
+    const v = Number(raw.version);
+    if (!Number.isFinite(v) || v < 1 || v > SAVE_SCHEMA_VERSION) {
+      errors.push(`Unsupported save version: ${raw.version}`);
+    }
+  }
+  if (raw.unlockedLevel !== undefined) {
+    const ul = Number(raw.unlockedLevel);
+    if (!Number.isFinite(ul) || ul < 1) {
+      errors.push("unlockedLevel must be a positive number.");
+    }
+  }
+  if (raw.completed !== undefined && (typeof raw.completed !== "object" || Array.isArray(raw.completed) || raw.completed === null)) {
+    errors.push("completed records must be an object map.");
+  }
+  if (raw.stats !== undefined && (typeof raw.stats !== "object" || Array.isArray(raw.stats) || raw.stats === null)) {
+    errors.push("stats must be an object.");
+  }
+
+  const normalized = migrateSaveData(raw);
+  return {
+    valid: errors.length === 0 && normalized !== null,
+    errors,
+    normalized
+  };
+}
+
 function migrateSaveData(parsed) {
   const defaultReduced = prefersSystemReducedMotion();
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
@@ -733,9 +787,7 @@ function migrateSaveData(parsed) {
     version: SAVE_SCHEMA_VERSION,
     migratedFrom: sourceVersion < SAVE_SCHEMA_VERSION ? sourceVersion : null,
     unlockedLevel: Math.max(1, Math.min(LEVELS.length, Number(parsed.unlockedLevel) || 1)),
-    completed: parsed.completed && typeof parsed.completed === "object" && !Array.isArray(parsed.completed)
-      ? parsed.completed
-      : {},
+    completed: sanitizeCompletedRecords(parsed.completed),
     stats: {
       totalAttempts: Math.max(0, Math.floor(Number(parsedStats.totalAttempts) || 0)),
       totalMoves: Math.max(0, Math.floor(Number(parsedStats.totalMoves) || 0)),
@@ -5654,6 +5706,8 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     STORAGE_KEY,
     SAVE_SCHEMA_VERSION,
+    sanitizeCompletedRecords,
+    validateSaveData,
     migrateSaveData,
     HAZARD_GRACE_DURATION,
     DIR_VECTORS,
