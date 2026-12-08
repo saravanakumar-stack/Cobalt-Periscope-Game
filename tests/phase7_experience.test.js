@@ -128,3 +128,26 @@ test("Task 45: recoverFromCheckpoint restores valid gameplay state after failure
   assert.equal(game.state.remainingMoves, savedMoves);
   assert.ok(game.state.checkpointShieldTimer > 0);
 });
+
+test("Task 46: undoLastAction reverts player movement, Exact-Match refund, and prism rotations", () => {
+  game.state.screen = "game";
+  game.loadLevel(0);
+  const startMoves = game.state.remainingMoves;
+  const startX = game.state.player.x;
+  const startDir = game.state.periscopes[0].dir;
+
+  game.rotatePrism("P1", 1);
+  assert.equal(game.state.periscopes[0].dir, (startDir + 1) % 4);
+
+  game.movePlayer(1, 0);
+  assert.equal(game.state.player.x, startX + 1);
+  assert.equal(game.state.remainingMoves, startMoves - 1);
+
+  assert.equal(game.undoLastAction(), true);
+  assert.equal(game.state.player.x, startX);
+  assert.equal(game.state.remainingMoves, startMoves);
+
+  assert.equal(game.undoLastAction(), true);
+  assert.equal(game.state.periscopes[0].dir, startDir);
+  assert.equal(game.undoLastAction(), false);
+});

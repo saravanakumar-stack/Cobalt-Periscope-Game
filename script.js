@@ -217,6 +217,7 @@ const state = {
   damageFlash: 0,
   checkpoint: null,
   checkpointShieldTimer: 0,
+  undoStack: [],
 
   periscopes: [],
   beamSegments: [],
@@ -472,6 +473,7 @@ function cacheDom() {
   dom.hudPrismDirs = document.getElementById("hud-prism-dirs");
   dom.hudTremor = document.getElementById("hud-tremor");
   dom.hudTremorBar = document.getElementById("hud-tremor-bar");
+  dom.btnHudUndo = document.getElementById("btn-hud-undo");
   dom.btnHudPause = document.getElementById("btn-hud-pause");
   dom.btnHudRestart = document.getElementById("btn-hud-restart");
   dom.btnHudSound = document.getElementById("btn-hud-sound");
@@ -788,6 +790,13 @@ function bindUIEvents() {
   });
 
   // HUD Controls
+  if (dom.btnHudUndo) {
+    dom.btnHudUndo.addEventListener("click", () => {
+      AudioEngine.click();
+      undoLastAction();
+    });
+  }
+
   dom.btnHudPause.addEventListener("click", () => {
     AudioEngine.click();
     togglePause();
@@ -1077,6 +1086,9 @@ function handleKeyDown(e) {
       e.preventDefault();
       rotatePrism(targetId, 2);
     }
+  } else if ((key === "z" || key === "backspace") && !e.repeat) {
+    e.preventDefault();
+    undoLastAction();
   } else if (["1", "2", "3", "4"].includes(key)) {
     const idx = Number(key) - 1;
     if (state.periscopes[idx]) {
@@ -1664,6 +1676,7 @@ function loadLevel(levelIndex) {
   state.damageFlash = 0;
   state.checkpoint = null;
   state.checkpointShieldTimer = 0;
+  state.undoStack = [];
   state.hoverNodeId = null;
   state.toastTimer = 0;
   if (dom.canvasToast) {
@@ -1804,6 +1817,8 @@ function movePlayer(dx, dy) {
     spawnBurst(targetX + 0.5, targetY + 0.5, "#ffb020", 12, 2.4);
     return;
   }
+
+  pushUndoSnapshot("move");
 
   const prevX = state.player.x;
   const prevY = state.player.y;
@@ -2013,6 +2028,58 @@ function saveCheckpoint(reason = "Safe Pad") {
   return true;
 }
 
+function pushUndoSnapshot(kind = "action") {
+  if (!state.level || state.ended) return false;
+  state.undoStack.push({
+    kind,
+    levelId: state.level.id,
+    playerX: state.player.x,
+    playerY: state.player.y,
+    facing: state.player.facing,
+    periscopeDirs: state.periscopes.map((p) => ({ id: p.id, dir: p.dir })),
+    remainingMoves: state.remainingMoves,
+    movesTaken: state.movesTaken,
+    refundsEarned: state.refundsEarned,
+    prismRotations: state.prismRotations,
+    consumedMatchTiles: Array.from(state.consumedMatchTiles),
+    tremorCount: state.tremorCount
+  });
+  if (state.undoStack.length > 30) state.undoStack.shift();
+  return true;
+}
+
+function undoLastAction() {
+  if (state.screen !== "game" || state.paused || state.ended) return false;
+  if (!state.level || state.undoStack.length === 0) return false;
+
+  const snap = state.undoStack.pop();
+  if (!snap) return false;
+
+  state.player.x = snap.playerX;
+  state.player.y = snap.playerY;
+  state.player.facing = snap.facing;
+  state.player.stepGlow = 0.6;
+  state.player.idleTime = 0;
+
+  snap.periscopeDirs.forEach((saved) => {
+    const node = state.periscopes.find((p) => p.id === saved.id);
+    if (node) node.dir = saved.dir;
+  });
+
+  state.remainingMoves = snap.remainingMoves;
+  state.movesTaken = snap.movesTaken;
+  state.refundsEarned = snap.refundsEarned;
+  state.prismRotations = snap.prismRotations;
+  state.consumedMatchTiles = new Set(snap.consumedMatchTiles);
+  state.hazardGraceActive = false;
+  state.hazardGraceTimer = 0;
+
+  calculatePeriscopeBeams();
+  updateHUD();
+  showToast("Undid last action.", "info", 1.3);
+  return true;
+}
+
 function recoverFromCheckpoint() {
   const cp = state.checkpoint;
   if (!cp || !state.level || cp.levelId !== state.level.id) return false;
@@ -2131,6 +2198,7 @@ function normalizeDirection(dir) {
 }
 
 function applyPrismOrientation(node, nextDir, trailSign = 1) {
+  pushUndoSnapshot("rotate");
   const prevReceptor = state.receptorPowered;
   const prevLinkedCount = state.periscopes.filter((p) => p.linked).length;
 
@@ -2827,6 +2895,10 @@ function updateHUD() {
       btn.classList.toggle("linked", node.linked);
     }
   });
+
+  if (dom.btnHudUndo) {
+    dom.btnHudUndo.disabled = state.paused || state.ended || state.undoStack.length === 0;
+  }
 
   dom.hudTremor.className = "hud-value";
   if (!state.level.tremorConfig.enabled) {
@@ -4359,6 +4431,8 @@ if (typeof module !== "undefined" && module.exports) {
     manageMoveBudget,
     saveCheckpoint,
     recoverFromCheckpoint,
+    pushUndoSnapshot,
+    undoLastAction,
     normalizeDirection,
     setPrismDirection,
     rotatePrism,
