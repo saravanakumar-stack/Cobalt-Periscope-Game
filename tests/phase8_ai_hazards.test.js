@@ -71,3 +71,24 @@ test("Task 52: Sentry patrol timing carries over leftover step distance accurate
   assert.ok(Math.abs(smallStepY - largeStepY) < 0.0001);
   assert.ok(Math.abs(largeStepY - 3.125) < 0.0001);
 });
+
+test("Task 53: Swept sentry collision detects mid-step overlap and respects checkpointShieldTimer", () => {
+  game.state.screen = "game";
+  game.loadLevel(0);
+  const sentry = game.state.sentries[0];
+  sentry.prevX = 2;
+  sentry.prevY = 6;
+  sentry.x = 2;
+  sentry.y = 4;
+
+  // Player standing at (2, 5) along swept patrol path -> collision detected
+  assert.equal(game.checkSentryCollision(sentry, 2, 5), true);
+  assert.equal(game.checkSentryCollision(sentry, 3, 5), false);
+
+  // Checkpoint shield prevents immediate Game Over
+  game.state.player.renderX = 2;
+  game.state.player.renderY = 5;
+  game.state.checkpointShieldTimer = 1.0;
+  game.checkCollisions(0.016);
+  assert.equal(game.state.ended, false);
+});

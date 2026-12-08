@@ -10,6 +10,7 @@
 // ----------------------------------------------------------------------------
 const STORAGE_KEY = "cobalt_periscope_g0865_save_v1";
 const HAZARD_GRACE_DURATION = 2.6;
+const SENTRY_HIT_RADIUS = 0.5;
 
 const DIR_VECTORS = [
   { dx: 0, dy: -1, name: "UP", arrow: "↑" },    // 0: North
@@ -1668,6 +1669,8 @@ function loadLevel(levelIndex) {
       forward: true,
       x: wp0[0],
       y: wp0[1],
+      prevX: wp0[0],
+      prevY: wp0[1],
       angle: initAngle,
       scanPulse: Math.random() * Math.PI * 2,
       detectFlash: 0,
@@ -2660,6 +2663,8 @@ function updateEnemyPatrols(dt) {
   if (safeDt <= 0) return;
 
   state.sentries.forEach((sentry) => {
+    sentry.prevX = sentry.x;
+    sentry.prevY = sentry.y;
     sentry.scanPulse += safeDt * 4.8;
     if (sentry.detectFlash > 0) {
       sentry.detectFlash = Math.max(0, sentry.detectFlash - safeDt * 1.8);
@@ -2712,14 +2717,30 @@ function updateEnemyPatrols(dt) {
 // ----------------------------------------------------------------------------
 // 8. COLLISION DETECTION
 // ----------------------------------------------------------------------------
+function pointToSegmentDistance(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq < 1e-8) return Math.hypot(px - x1, py - y1);
+  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
+function checkSentryCollision(sentry, px = state.player.renderX, py = state.player.renderY) {
+  if (!sentry) return false;
+  const prevX = typeof sentry.prevX === "number" ? sentry.prevX : sentry.x;
+  const prevY = typeof sentry.prevY === "number" ? sentry.prevY : sentry.y;
+  const dist = pointToSegmentDistance(px, py, prevX, prevY, sentry.x, sentry.y);
+  return dist < SENTRY_HIT_RADIUS;
+}
+
 function checkCollisions(dt) {
   if (state.checkpointShieldTimer > 0) {
     state.checkpointShieldTimer = Math.max(0, state.checkpointShieldTimer - dt);
   }
   if (state.checkpointShieldTimer <= 0) {
     for (const sentry of state.sentries) {
-      const dist = Math.hypot(state.player.renderX - sentry.x, state.player.renderY - sentry.y);
-      if (dist < 0.5) {
+      if (checkSentryCollision(sentry, state.player.renderX, state.player.renderY)) {
         AudioEngine.lose();
         spawnBurst(state.player.renderX + 0.5, state.player.renderY + 0.5, "#ff3b5c", 30, 4.5);
         triggerGameOver("Intercepted by a patrolling Cobalt Mine Sentry!");
@@ -4663,6 +4684,8 @@ if (typeof module !== "undefined" && module.exports) {
     isPlayerInSentryVision,
     updateSentryAlertState,
     getSentryVisionStyle,
+    pointToSegmentDistance,
+    checkSentryCollision,
     checkCollisions,
     getHazardGraceRatio,
     updateMagneticTremors,
