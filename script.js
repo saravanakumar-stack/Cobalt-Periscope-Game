@@ -285,6 +285,7 @@ const state = {
     soundOn: true,
     volume: 0.8,
     shakeOn: true,
+    particlesOn: true,
     reducedMotion: false,
     highContrast: false,
     touchMode: "auto" // auto | on | off
@@ -506,6 +507,7 @@ function cacheDom() {
   dom.inputSettingVolume = document.getElementById("input-setting-volume");
   dom.labelSettingVolume = document.getElementById("label-setting-volume");
   dom.btnSettingShake = document.getElementById("btn-setting-shake");
+  dom.btnSettingParticles = document.getElementById("btn-setting-particles");
   dom.btnSettingReducedMotion = document.getElementById("btn-setting-reduced-motion");
   dom.btnSettingHighContrast = document.getElementById("btn-setting-high-contrast");
   dom.btnSettingControls = document.getElementById("btn-setting-controls");
@@ -572,6 +574,10 @@ function isReducedMotionActive() {
   return Boolean(state.progress.reducedMotion);
 }
 
+function areEnvironmentalParticlesEnabled() {
+  return state.progress.particlesOn !== false && !isReducedMotionActive();
+}
+
 function isHighContrastActive() {
   return Boolean(state.progress.highContrast);
 }
@@ -600,6 +606,7 @@ function loadProgress() {
         soundOn: parsed.soundOn !== undefined ? Boolean(parsed.soundOn) : true,
         volume: parsed.volume !== undefined ? clampVolume(parsed.volume) : 0.8,
         shakeOn: parsed.shakeOn !== undefined ? Boolean(parsed.shakeOn) : true,
+        particlesOn: parsed.particlesOn !== undefined ? Boolean(parsed.particlesOn) : true,
         reducedMotion: parsed.reducedMotion !== undefined ? Boolean(parsed.reducedMotion) : defaultReduced,
         highContrast: parsed.highContrast !== undefined ? Boolean(parsed.highContrast) : false,
         touchMode: ["auto", "on", "off"].includes(parsed.touchMode) ? parsed.touchMode : "auto"
@@ -616,6 +623,7 @@ function loadProgress() {
         soundOn: true,
         volume: 0.8,
         shakeOn: true,
+        particlesOn: true,
         reducedMotion: defaultReduced,
         highContrast: false,
         touchMode: "auto"
@@ -752,6 +760,15 @@ function bindUIEvents() {
     saveProgress();
     syncSettingsUI();
   });
+
+  if (dom.btnSettingParticles) {
+    dom.btnSettingParticles.addEventListener("click", () => {
+      state.progress.particlesOn = state.progress.particlesOn === false;
+      AudioEngine.click();
+      saveProgress();
+      syncSettingsUI();
+    });
+  }
 
   if (dom.btnSettingReducedMotion) {
     dom.btnSettingReducedMotion.addEventListener("click", () => {
@@ -1419,6 +1436,9 @@ function syncSettingsUI() {
   }
   if (dom.btnSettingShake) {
     dom.btnSettingShake.textContent = state.progress.shakeOn ? "ON" : "OFF";
+  }
+  if (dom.btnSettingParticles) {
+    dom.btnSettingParticles.textContent = state.progress.particlesOn !== false ? "ON" : "OFF";
   }
   if (dom.btnSettingReducedMotion) {
     dom.btnSettingReducedMotion.textContent = state.progress.reducedMotion ? "ON" : "OFF";
@@ -3212,7 +3232,7 @@ function renderMenuBackdrop(dt) {
   ctx.restore();
 
   // Drifting cobalt & silver subterranean dust particles
-  if (!isReducedMotionActive()) {
+  if (areEnvironmentalParticlesEnabled()) {
     state.menuParticles.forEach((p) => {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -3317,7 +3337,7 @@ function updateGame(dt) {
 }
 
 function emitCrystalLaserParticles() {
-  if (state.laserDisrupted || isReducedMotionActive()) return;
+  if (state.laserDisrupted || !areEnvironmentalParticlesEnabled()) return;
   state.beamReflections.forEach((pt) => {
     if (pt.kind === "crystal" || pt.kind === "mirror") {
       if (Math.random() < 0.65) {
@@ -3423,7 +3443,7 @@ function renderGame() {
   renderBackgroundDepth(ctx, w, h, ts);
 
   // Floating underground spores / cobalt particles
-  if (!isReducedMotionActive()) {
+  if (areEnvironmentalParticlesEnabled()) {
     state.ambientParticles.forEach((p) => {
       ctx.fillStyle = `rgba(${p.color}, ${p.alpha})`;
       ctx.beginPath();
@@ -4798,6 +4818,7 @@ if (typeof module !== "undefined" && module.exports) {
     clampVolume,
     setMasterVolume,
     isReducedMotionActive,
+    areEnvironmentalParticlesEnabled,
     isHighContrastActive,
     applyAccessibilityPreferences,
     formatElapsedTime,

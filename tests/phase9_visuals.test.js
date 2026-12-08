@@ -38,3 +38,17 @@ test("Task 59: renderBackgroundDepth draws layered subterranean depth without th
   assert.ok(ctx.calls.includes("fillRect"));
   assert.ok(ctx.calls.includes("stroke"));
 });
+
+test("Task 60: Environmental particles toggle persists and respects reducedMotion", () => {
+  game.state.progress.particlesOn = true;
+  game.state.progress.reducedMotion = false;
+  assert.equal(game.areEnvironmentalParticlesEnabled(), true);
+
+  game.state.progress.reducedMotion = true;
+  assert.equal(game.areEnvironmentalParticlesEnabled(), false);
+
+  game.state.progress.reducedMotion = false;
+  game.state.progress.particlesOn = false;
+  assert.equal(game.areEnvironmentalParticlesEnabled(), false);
+  game.state.progress.particlesOn = true;
+});
