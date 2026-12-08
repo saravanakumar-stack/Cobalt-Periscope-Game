@@ -58,3 +58,15 @@ test("Task 30: stepPrismAnimations smoothly animates visualAngle without alterin
   assert.equal(p1.rotAnimProgress, 0);
   game.state.progress.reducedMotion = false;
 });
+
+test("Task 31: findBeamIntersections detects perpendicular crossing beams and ignores parallel lines", () => {
+  const pts = game.findBeamIntersections([
+    { x1: 1.5, y1: 3.5, x2: 7.5, y2: 3.5 },
+    { x1: 4.5, y1: 1.5, x2: 4.5, y2: 6.5 },
+    { x1: 1.5, y1: 2.5, x2: 7.5, y2: 2.5 }, // crosses vertical at (4.5, 2.5)
+    { x1: 9.5, y1: 1.5, x2: 9.5, y2: 2.0 }  // disjoint
+  ]);
+  assert.equal(pts.length, 2);
+  assert.deepEqual(pts[0], { x: 4.5, y: 3.5 });
+  assert.deepEqual(pts[1], { x: 4.5, y: 2.5 });
+});

@@ -211,6 +211,7 @@ const state = {
   periscopes: [],
   beamSegments: [],
   beamReflections: [],
+  beamIntersections: [],
   illuminatedTiles: new Set(),
   consumedMatchTiles: new Set(),
 
@@ -1610,6 +1611,7 @@ function loadLevel(levelIndex) {
   state.illuminatedTiles = new Set();
   state.beamSegments = [];
   state.beamReflections = [];
+  state.beamIntersections = [];
 
   // Reset Hazard & Tremor & Disruption State
   state.hazardGraceTimer = 0;
@@ -1933,6 +1935,7 @@ function rotatePrism(nodeId, delta = 1) {
 function calculatePeriscopeBeams() {
   state.beamSegments = [];
   state.beamReflections = [];
+  state.beamIntersections = [];
   state.illuminatedTiles = new Set();
 
   state.periscopes.forEach((node) => {
@@ -1959,6 +1962,8 @@ function calculatePeriscopeBeams() {
     traceBeamFromNode(sourceNode, queue, emittedNodes);
   }
 
+  state.beamIntersections = findBeamIntersections(state.beamSegments);
+
   const playerKey = `${state.player.x},${state.player.y}`;
   const playerTile = state.grid[state.player.y]?.[state.player.x];
   const playerTileSafe = state.illuminatedTiles.has(playerKey) && !state.laserDisrupted;
@@ -1975,6 +1980,46 @@ function calculatePeriscopeBeams() {
     state.hazardGraceActive = false;
     state.hazardGraceTimer = 0;
   }
+}
+
+function findBeamIntersections(segments) {
+  if (!Array.isArray(segments) || segments.length < 2) return [];
+  const horizontals = [];
+  const verticals = [];
+  const seen = new Set();
+  const intersections = [];
+
+  segments.forEach((seg) => {
+    const dx = Math.abs(seg.x2 - seg.x1);
+    const dy = Math.abs(seg.y2 - seg.y1);
+    if (dy < 0.001 && dx >= 0.5) {
+      horizontals.push({
+        y: seg.y1,
+        minX: Math.min(seg.x1, seg.x2),
+        maxX: Math.max(seg.x1, seg.x2)
+      });
+    } else if (dx < 0.001 && dy >= 0.5) {
+      verticals.push({
+        x: seg.x1,
+        minY: Math.min(seg.y1, seg.y2),
+        maxY: Math.max(seg.y1, seg.y2)
+      });
+    }
+  });
+
+  horizontals.forEach((h) => {
+    verticals.forEach((v) => {
+      if (v.x > h.minX + 0.05 && v.x < h.maxX - 0.05 && h.y > v.minY + 0.05 && h.y < v.maxY - 0.05) {
+        const key = `${v.x.toFixed(2)},${h.y.toFixed(2)}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          intersections.push({ x: v.x, y: h.y });
+        }
+      }
+    });
+  });
+
+  return intersections;
 }
 
 function traceRayFromGrid(startX, startY, dirIndex, callbacks = {}) {
@@ -3446,6 +3491,28 @@ function renderBeams(ctx, ts) {
       ctx.arc(rx, ry, radius * 2, 0, Math.PI * 2);
       ctx.fill();
     });
+
+    // Beam intersection interference nodes
+    state.beamIntersections.forEach((pt) => {
+      const ix = pt.x * ts;
+      const iy = pt.y * ts;
+      const pulse = 0.8 + Math.sin(state.time * 8) * 0.2;
+      const r = ts * 0.19 * pulse;
+      const grad = ctx.createRadialGradient(ix, iy, 1, ix, iy, r * 1.6);
+      grad.addColorStop(0, "rgba(255, 255, 255, 0.98)");
+      grad.addColorStop(0.5, "rgba(103, 232, 249, 0.72)");
+      grad.addColorStop(1, "rgba(0, 208, 255, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(ix, iy, r * 1.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = Math.max(1.4, ts * 0.045);
+      ctx.beginPath();
+      ctx.arc(ix, iy, r * 0.75, 0, Math.PI * 2);
+      ctx.stroke();
+    });
   }
 
   ctx.restore();
@@ -3825,6 +3892,7 @@ if (typeof module !== "undefined" && module.exports) {
     rotatePrism,
     stepPrismAnimations,
     calculatePeriscopeBeams,
+    findBeamIntersections,
     traceBeamFromNode,
     traceRayFromGrid,
     computePreviewBeamSegments,
