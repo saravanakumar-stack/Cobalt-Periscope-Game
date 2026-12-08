@@ -269,3 +269,52 @@ test("Task 105: AudioEngine.lose distinguishes hazard, sentry, and moves failure
     game.state.progress.volume = prevVol;
   }
 });
+
+test("Task 106: Volume clamping, mute toggle, UI sync, and zero-volume silence guard persist across reloads", () => {
+  const prevStorage = globalThis.localStorage;
+  const prevWin = globalThis.window;
+  const prevSound = game.state.progress.soundOn;
+  const prevVol = game.state.progress.volume;
+  const store = new Map();
+  const harness = createMockAudioHarness();
+  globalThis.window = { AudioContext: harness.MockAudioContext };
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v))
+  };
+
+  try {
+    game.AudioEngine.ctx = null;
+    game.AudioEngine.resetAvailability();
+    game.state.progress.soundOn = true;
+
+    game.setMasterVolume(1.7);
+    assert.equal(game.state.progress.volume, 1);
+
+    game.setMasterVolume(-0.4);
+    assert.equal(game.state.progress.volume, 0);
+    assert.equal(game.AudioEngine.playTone(440, 440, 0.1, "sine", 0.2), false);
+
+    game.setMasterVolume(0.25);
+    assert.equal(game.AudioEngine.playTone(440, 440, 0.1, "sine", 0.2), true);
+    const peakGain = harness.createdGains[0].ramps.find((r) => r.kind === "lin").v;
+    assert.ok(Math.abs(peakGain - 0.05) < 1e-6);
+
+    game.toggleSound();
+    assert.equal(game.state.progress.soundOn, false);
+    assert.equal(game.AudioEngine.playTone(440, 440, 0.1, "sine", 0.2), false);
+
+    // Simulate page reload from persisted localStorage
+    game.state.progress.soundOn = true;
+    game.state.progress.volume = 0.8;
+    game.loadProgress();
+    assert.equal(game.state.progress.soundOn, false);
+    assert.equal(game.state.progress.volume, 0.25);
+  } finally {
+    game.AudioEngine.ctx = null;
+    globalThis.localStorage = prevStorage;
+    globalThis.window = prevWin;
+    game.state.progress.soundOn = prevSound;
+    game.state.progress.volume = prevVol;
+  }
+});

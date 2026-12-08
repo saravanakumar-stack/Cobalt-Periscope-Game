@@ -1750,6 +1750,7 @@ function toggleSound() {
   state.progress.soundOn = !state.progress.soundOn;
   saveProgress();
   syncSoundUI();
+  syncSettingsUI();
   if (state.progress.soundOn) {
     AudioEngine.click();
   }
