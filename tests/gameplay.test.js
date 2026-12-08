@@ -504,3 +504,23 @@ test("Escape navigates back cleanly from Level Select and Instructions screens",
   game.handleKeyDown(makeEsc());
   assert.equal(game.state.screen, "title");
 });
+
+test("highContrast accessibility mode persists via localStorage and keeps 3 original levels", () => {
+  assert.equal(game.LEVELS.length, 3);
+  const store = new Map();
+  const origLS = global.localStorage;
+  global.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v))
+  };
+  try {
+    game.state.progress.highContrast = true;
+    game.saveProgress();
+    game.state.progress.highContrast = false;
+    game.loadProgress();
+    assert.equal(game.isHighContrastActive(), true);
+  } finally {
+    global.localStorage = origLS;
+    game.state.progress.highContrast = false;
+  }
+});

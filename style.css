@@ -1387,6 +1387,51 @@ body.reduced-motion .level-transition {
   transition: none !important;
 }
 
+/* High-Contrast & Colorblind Accessibility Mode */
+body.high-contrast {
+  --text-main: #ffffff;
+  --text-muted: #d8e6f8;
+  --border-silver: rgba(255, 255, 255, 0.72);
+  --cobalt-bright: #00f5ff;
+  --danger: #ff9f1c;
+  --safe-emerald: #5effd6;
+}
+
+body.high-contrast .panel,
+body.high-contrast .game-hud,
+body.high-contrast .canvas-stage,
+body.high-contrast .level-card,
+body.high-contrast .info-box {
+  background: #030916;
+  border-width: 2px;
+  border-color: rgba(255, 255, 255, 0.75);
+}
+
+body.high-contrast .prism-chip.linked {
+  border-width: 2px;
+  background: rgba(0, 245, 255, 0.22);
+  color: #ffffff;
+}
+
+body.high-contrast .prism-chip.shifted {
+  border-style: dashed;
+  border-width: 2px;
+  border-color: #ffd166;
+  color: #ffe8a3;
+}
+
+body.high-contrast .prism-chip.linked::after {
+  content: "●";
+  font-size: 0.58rem;
+  color: #00f5ff;
+}
+
+body.high-contrast .prism-chip.shifted::after {
+  content: "!";
+  font-size: 0.68rem;
+  color: #ffd166;
+}
+
 @media (max-width: 900px),
 (pointer: coarse) {
   .touch-controls.auto-visible {

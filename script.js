@@ -263,6 +263,7 @@ const state = {
     soundOn: true,
     shakeOn: true,
     reducedMotion: false,
+    highContrast: false,
     touchMode: "auto" // auto | on | off
   }
 };
@@ -472,6 +473,7 @@ function cacheDom() {
   dom.btnSettingSound = document.getElementById("btn-setting-sound");
   dom.btnSettingShake = document.getElementById("btn-setting-shake");
   dom.btnSettingReducedMotion = document.getElementById("btn-setting-reduced-motion");
+  dom.btnSettingHighContrast = document.getElementById("btn-setting-high-contrast");
   dom.btnSettingControls = document.getElementById("btn-setting-controls");
   dom.btnSettingReset = document.getElementById("btn-setting-reset");
   dom.btnSettingsClose = document.getElementById("btn-settings-close");
@@ -517,9 +519,14 @@ function isReducedMotionActive() {
   return Boolean(state.progress.reducedMotion);
 }
 
+function isHighContrastActive() {
+  return Boolean(state.progress.highContrast);
+}
+
 function applyAccessibilityPreferences() {
   if (typeof document === "undefined" || !document.body) return;
   document.body.classList.toggle("reduced-motion", isReducedMotionActive());
+  document.body.classList.toggle("high-contrast", isHighContrastActive());
 }
 
 function loadProgress() {
@@ -534,6 +541,7 @@ function loadProgress() {
         soundOn: parsed.soundOn !== undefined ? Boolean(parsed.soundOn) : true,
         shakeOn: parsed.shakeOn !== undefined ? Boolean(parsed.shakeOn) : true,
         reducedMotion: parsed.reducedMotion !== undefined ? Boolean(parsed.reducedMotion) : defaultReduced,
+        highContrast: parsed.highContrast !== undefined ? Boolean(parsed.highContrast) : false,
         touchMode: ["auto", "on", "off"].includes(parsed.touchMode) ? parsed.touchMode : "auto"
       };
     } else {
@@ -543,6 +551,7 @@ function loadProgress() {
         soundOn: true,
         shakeOn: true,
         reducedMotion: defaultReduced,
+        highContrast: false,
         touchMode: "auto"
       };
     }
@@ -672,6 +681,16 @@ function bindUIEvents() {
   if (dom.btnSettingReducedMotion) {
     dom.btnSettingReducedMotion.addEventListener("click", () => {
       state.progress.reducedMotion = !state.progress.reducedMotion;
+      AudioEngine.click();
+      saveProgress();
+      syncSettingsUI();
+      applyAccessibilityPreferences();
+    });
+  }
+
+  if (dom.btnSettingHighContrast) {
+    dom.btnSettingHighContrast.addEventListener("click", () => {
+      state.progress.highContrast = !state.progress.highContrast;
       AudioEngine.click();
       saveProgress();
       syncSettingsUI();
@@ -1266,6 +1285,9 @@ function syncSettingsUI() {
   }
   if (dom.btnSettingReducedMotion) {
     dom.btnSettingReducedMotion.textContent = state.progress.reducedMotion ? "ON" : "OFF";
+  }
+  if (dom.btnSettingHighContrast) {
+    dom.btnSettingHighContrast.textContent = state.progress.highContrast ? "ON" : "OFF";
   }
   if (dom.btnSettingControls) {
     dom.btnSettingControls.textContent = state.progress.touchMode.toUpperCase();
@@ -2785,12 +2807,13 @@ function renderTile(ctx, x, y, ts) {
   }
 
   if (tile === TILE_HAZARD) {
+    const hc = isHighContrastActive();
     if (isLit) {
       // Glowing Stabilized Safe Cobalt Force-Bridge
       const scanShift = ((state.time * 1.4) % 1) * ts;
       const bridgeGrad = ctx.createLinearGradient(px, py, px + ts, py + ts);
-      bridgeGrad.addColorStop(0, "rgba(0, 175, 255, 0.32)");
-      bridgeGrad.addColorStop(1, "rgba(29, 122, 252, 0.2)");
+      bridgeGrad.addColorStop(0, hc ? "rgba(0, 245, 255, 0.42)" : "rgba(0, 175, 255, 0.32)");
+      bridgeGrad.addColorStop(1, hc ? "rgba(29, 122, 252, 0.32)" : "rgba(29, 122, 252, 0.2)");
       ctx.fillStyle = bridgeGrad;
       ctx.fillRect(px + 2, py + 2, ts - 4, ts - 4);
 
@@ -2803,8 +2826,8 @@ function renderTile(ctx, x, y, ts) {
       ctx.fillRect(px + scanShift - ts * 0.25, py + 3, ts * 0.25, ts - 6);
       ctx.restore();
 
-      ctx.strokeStyle = "#00d8ff";
-      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = hc ? "#ffffff" : "#00d8ff";
+      ctx.lineWidth = hc ? 2.4 : 1.8;
       ctx.strokeRect(px + 3, py + 3, ts - 6, ts - 6);
 
       // Silver lock corners
@@ -2812,22 +2835,22 @@ function renderTile(ctx, x, y, ts) {
       ctx.fillRect(px + 2, py + 2, 4, 4);
       ctx.fillRect(px + ts - 6, py + ts - 6, 4, 4);
 
-      ctx.fillStyle = "rgba(207, 250, 254, 0.96)";
+      ctx.fillStyle = hc ? "#ffffff" : "rgba(207, 250, 254, 0.96)";
       ctx.font = `800 ${Math.max(7, Math.floor(ts * 0.145))}px ${getMonoFont()}`;
       ctx.textAlign = "left";
       ctx.textBaseline = "top";
-      ctx.fillText("SAFE", px + ts * 0.09, py + ts * 0.09);
+      ctx.fillText(hc ? "✓ SAFE" : "SAFE", px + ts * 0.09, py + ts * 0.09);
     } else {
-      // Dangerous Unstabilized Hazard Corridor
-      const pulse = 0.55 + Math.sin(state.time * 7 + x) * 0.25;
-      ctx.fillStyle = `rgba(255, 42, 78, ${0.22 * pulse})`;
+      // Dangerous Unstabilized Hazard Corridor (colorblind-safe amber-orange + crosshatch + HAZ badge in HC)
+      const pulse = hc ? 0.9 : 0.55 + Math.sin(state.time * 7 + x) * 0.25;
+      ctx.fillStyle = hc ? "rgba(255, 159, 28, 0.28)" : `rgba(255, 42, 78, ${0.22 * pulse})`;
       ctx.fillRect(px + 2, py + 2, ts - 4, ts - 4);
 
       ctx.save();
       ctx.beginPath();
       ctx.rect(px + 3, py + 3, ts - 6, ts - 6);
       ctx.clip();
-      ctx.strokeStyle = `rgba(255, 70, 95, ${0.58 * pulse})`;
+      ctx.strokeStyle = hc ? "#ffb703" : `rgba(255, 70, 95, ${0.58 * pulse})`;
       ctx.lineWidth = Math.max(2, ts * 0.08);
       for (let i = -ts; i < ts * 2; i += ts * 0.34) {
         ctx.beginPath();
@@ -2837,9 +2860,19 @@ function renderTile(ctx, x, y, ts) {
       }
       ctx.restore();
 
-      ctx.strokeStyle = "#ff3b5c";
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = hc ? "#ffd166" : "#ff3b5c";
+      ctx.lineWidth = hc ? 2.2 : 1.5;
       ctx.strokeRect(px + 2.5, py + 2.5, ts - 5, ts - 5);
+
+      if (hc) {
+        ctx.fillStyle = "#030916";
+        ctx.fillRect(px + ts * 0.14, py + ts * 0.62, ts * 0.72, ts * 0.28);
+        ctx.fillStyle = "#ffd166";
+        ctx.font = `900 ${Math.max(7, Math.floor(ts * 0.16))}px ${getMonoFont()}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("! HAZ", px + ts * 0.5, py + ts * 0.76);
+      }
     }
     return;
   }
@@ -3355,6 +3388,16 @@ function renderPeriscopeNode(ctx, node, ts) {
   ctx.textBaseline = "middle";
   ctx.fillText(node.id, cx, cy + 0.5);
 
+  // Non-color-only direction & status glyph in High-Contrast mode
+  if (isHighContrastActive()) {
+    const dirArrow = DIR_VECTORS[node.dir].arrow;
+    ctx.fillStyle = "#030916";
+    ctx.fillRect(cx - ts * 0.16, cy + r * 0.55, ts * 0.32, ts * 0.22);
+    ctx.fillStyle = node.linked ? "#00f5ff" : "#ffd166";
+    ctx.font = `900 ${Math.max(8, Math.floor(ts * 0.18))}px ${getMonoFont()}`;
+    ctx.fillText(dirArrow, cx, cy + r * 0.66);
+  }
+
   ctx.restore();
 }
 
@@ -3595,6 +3638,7 @@ if (typeof module !== "undefined" && module.exports) {
     loadProgress,
     saveProgress,
     isReducedMotionActive,
+    isHighContrastActive,
     applyAccessibilityPreferences,
     formatElapsedTime,
     formatStarRating,
