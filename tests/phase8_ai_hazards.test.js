@@ -111,3 +111,17 @@ test("Task 54: getHazardVisualState transitions cleanly across active, safe, war
   game.setPrismDirection("P1", 2);
   assert.equal(game.getHazardVisualState(4, 2), "recovering");
 });
+
+test("Task 55: getHazardIndicatorConfig provides distinct labels and colors for all hazard states", () => {
+  const safe = game.getHazardIndicatorConfig("safe", false);
+  const warn = game.getHazardIndicatorConfig("warning", false);
+  const rec = game.getHazardIndicatorConfig("recovering", false);
+  const act = game.getHazardIndicatorConfig("active", true);
+
+  assert.equal(safe.label, "SAFE");
+  assert.equal(warn.label, "WARN");
+  assert.equal(rec.label, "GRACE");
+  assert.equal(act.label, "! HAZ");
+  assert.notEqual(safe.borderColor, warn.borderColor);
+  assert.notEqual(warn.borderColor, rec.borderColor);
+});

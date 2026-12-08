@@ -3586,6 +3586,39 @@ function getHazardVisualState(x, y) {
   return "active";
 }
 
+function getHazardIndicatorConfig(hazardState, hc = false) {
+  if (hazardState === "safe") {
+    return {
+      label: hc ? "✓ SAFE" : "SAFE",
+      borderColor: hc ? "#ffffff" : "#00d8ff",
+      textColor: hc ? "#ffffff" : "rgba(207, 250, 254, 0.96)",
+      cornerColor: "#e2e8f0"
+    };
+  }
+  if (hazardState === "warning") {
+    return {
+      label: "WARN",
+      borderColor: "#ffb020",
+      textColor: "#ffd37a",
+      cornerColor: "#ffb020"
+    };
+  }
+  if (hazardState === "recovering") {
+    return {
+      label: "GRACE",
+      borderColor: hc ? "#ffd166" : "#ff6b35",
+      textColor: "#ffe4b5",
+      cornerColor: "#ff6b35"
+    };
+  }
+  return {
+    label: hc ? "! HAZ" : "HAZ",
+    borderColor: hc ? "#ffd166" : "#ff3b5c",
+    textColor: hc ? "#ffd166" : "#ff8ea1",
+    cornerColor: "#ff3b5c"
+  };
+}
+
 function renderTile(ctx, x, y, ts) {
   const tile = state.grid[y][x];
   const px = x * ts;
@@ -3678,6 +3711,7 @@ function renderTile(ctx, x, y, ts) {
   if (tile === TILE_HAZARD) {
     const hc = isHighContrastActive();
     const hazardState = getHazardVisualState(x, y);
+    const indicator = getHazardIndicatorConfig(hazardState, hc);
     if (hazardState === "safe" || hazardState === "warning") {
       // Glowing Stabilized Safe Cobalt Force-Bridge
       const scanShift = ((state.time * 1.4) % 1) * ts;
@@ -3701,32 +3735,41 @@ function renderTile(ctx, x, y, ts) {
         ctx.strokeStyle = `rgba(255, 176, 32, ${warnPulse})`;
         ctx.lineWidth = hc ? 2.8 : 2.2;
       } else {
-        ctx.strokeStyle = hc ? "#ffffff" : "#00d8ff";
+        ctx.strokeStyle = indicator.borderColor;
         ctx.lineWidth = hc ? 2.4 : 1.8;
       }
       ctx.strokeRect(px + 3, py + 3, ts - 6, ts - 6);
 
-      // Silver lock corners
-      ctx.fillStyle = hazardState === "warning" ? "#ffb020" : "#e2e8f0";
+      // Silver / warning lock corners
+      ctx.fillStyle = indicator.cornerColor;
       ctx.fillRect(px + 2, py + 2, 4, 4);
       ctx.fillRect(px + ts - 6, py + ts - 6, 4, 4);
 
-      ctx.fillStyle = hazardState === "warning" ? "#ffd37a" : (hc ? "#ffffff" : "rgba(207, 250, 254, 0.96)");
+      ctx.fillStyle = indicator.textColor;
       ctx.font = `800 ${Math.max(7, Math.floor(ts * 0.145))}px ${getMonoFont()}`;
       ctx.textAlign = "left";
       ctx.textBaseline = "top";
-      ctx.fillText(hazardState === "warning" ? "WARN" : (hc ? "✓ SAFE" : "SAFE"), px + ts * 0.09, py + ts * 0.09);
+      ctx.fillText(indicator.label, px + ts * 0.09, py + ts * 0.09);
     } else {
-      // Dangerous Unstabilized Hazard Corridor (colorblind-safe amber-orange + crosshatch + HAZ badge in HC)
-      const pulse = hc ? 0.9 : 0.55 + Math.sin(state.time * 7 + x) * 0.25;
-      ctx.fillStyle = hc ? "rgba(255, 159, 28, 0.28)" : `rgba(255, 42, 78, ${0.22 * pulse})`;
+      // Dangerous Unstabilized or Recovering-Grace Hazard Corridor
+      const isRecovering = hazardState === "recovering";
+      const pulse = hc ? 0.9 : 0.55 + Math.sin(state.time * (isRecovering ? 12 : 7) + x) * 0.25;
+      ctx.fillStyle = isRecovering
+        ? `rgba(255, 107, 53, ${0.3 * pulse})`
+        : hc
+          ? "rgba(255, 159, 28, 0.28)"
+          : `rgba(255, 42, 78, ${0.22 * pulse})`;
       ctx.fillRect(px + 2, py + 2, ts - 4, ts - 4);
 
       ctx.save();
       ctx.beginPath();
       ctx.rect(px + 3, py + 3, ts - 6, ts - 6);
       ctx.clip();
-      ctx.strokeStyle = hc ? "#ffb703" : `rgba(255, 70, 95, ${0.58 * pulse})`;
+      ctx.strokeStyle = isRecovering
+        ? "rgba(255, 176, 32, 0.72)"
+        : hc
+          ? "#ffb703"
+          : `rgba(255, 70, 95, ${0.58 * pulse})`;
       ctx.lineWidth = Math.max(2, ts * 0.08);
       for (let i = -ts; i < ts * 2; i += ts * 0.34) {
         ctx.beginPath();
@@ -3736,18 +3779,29 @@ function renderTile(ctx, x, y, ts) {
       }
       ctx.restore();
 
-      ctx.strokeStyle = hc ? "#ffd166" : "#ff3b5c";
-      ctx.lineWidth = hc ? 2.2 : 1.5;
+      ctx.save();
+      if (isRecovering) ctx.setLineDash([ts * 0.12, ts * 0.08]);
+      ctx.strokeStyle = indicator.borderColor;
+      ctx.lineWidth = hc || isRecovering ? 2.2 : 1.5;
       ctx.strokeRect(px + 2.5, py + 2.5, ts - 5, ts - 5);
+      ctx.restore();
 
-      if (hc) {
+      if (isRecovering) {
+        const ratio = getHazardGraceRatio();
+        ctx.fillStyle = "rgba(4, 10, 22, 0.85)";
+        ctx.fillRect(px + 4, py + ts - 8, ts - 8, 4);
+        ctx.fillStyle = "#ffb020";
+        ctx.fillRect(px + 4, py + ts - 8, (ts - 8) * ratio, 4);
+      }
+
+      if (hc || isRecovering) {
         ctx.fillStyle = "#030916";
-        ctx.fillRect(px + ts * 0.14, py + ts * 0.62, ts * 0.72, ts * 0.28);
-        ctx.fillStyle = "#ffd166";
-        ctx.font = `900 ${Math.max(7, Math.floor(ts * 0.16))}px ${getMonoFont()}`;
+        ctx.fillRect(px + ts * 0.12, py + ts * 0.6, ts * 0.76, ts * 0.26);
+        ctx.fillStyle = indicator.textColor;
+        ctx.font = `900 ${Math.max(7, Math.floor(ts * 0.15))}px ${getMonoFont()}`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText("! HAZ", px + ts * 0.5, py + ts * 0.76);
+        ctx.fillText(indicator.label, px + ts * 0.5, py + ts * 0.73);
       }
     }
     return;
@@ -4712,6 +4766,7 @@ if (typeof module !== "undefined" && module.exports) {
     checkSentryCollision,
     checkCollisions,
     getHazardVisualState,
+    getHazardIndicatorConfig,
     getHazardGraceRatio,
     updateMagneticTremors,
     triggerMagneticTremor,
