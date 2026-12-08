@@ -1,0 +1,12 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const game = require("../script.js");
+
+test("Task 79: style.css defines compact mobile HUD grid layout for narrow screens", () => {
+  const css = fs.readFileSync(path.join(__dirname, "..", "style.css"), "utf8");
+  assert.match(css, /@media \(max-width:\s*640px\)/);
+  assert.match(css, /\.hud-group\.hud-prisms/);
+  assert.match(css, /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
+});

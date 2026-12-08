@@ -1703,3 +1703,33 @@ body.high-contrast .prism-chip.shifted::after {
     justify-content: flex-end;
   }
 }
+
+@media (max-width: 640px) {
+  .game-hud {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px 8px;
+    padding: 6px 8px;
+  }
+
+  .hud-group.hud-level,
+  .hud-group.hud-prisms,
+  .hud-actions {
+    grid-column: 1 / -1;
+  }
+
+  .hud-progress-track {
+    min-width: 0;
+  }
+
+  .hud-actions {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .btn-hud {
+    padding: 6px 4px;
+    font-size: 0.68rem;
+  }
+}
