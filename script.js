@@ -763,19 +763,63 @@ function bindUIEvents() {
   bindDpad(dom.dpadRight, 1, 0);
 }
 
+function isModalOpen(modalEl) {
+  return Boolean(modalEl && !modalEl.classList.contains("hidden"));
+}
+
+function isAnyModalOpen() {
+  return (
+    isModalOpen(dom.modalSettings) ||
+    isModalOpen(dom.modalPause) ||
+    isModalOpen(dom.modalComplete) ||
+    isModalOpen(dom.modalGameOver) ||
+    isModalOpen(dom.modalVictory)
+  );
+}
+
+function isTextInputTarget(target) {
+  if (!target) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName ? target.tagName.toUpperCase() : "";
+  if (tag === "TEXTAREA" || tag === "SELECT") return true;
+  if (tag === "INPUT") {
+    const type = (target.type || "text").toLowerCase();
+    return !["button", "submit", "reset", "checkbox", "radio", "range"].includes(type);
+  }
+  return false;
+}
+
 function handleKeyDown(e) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (isTextInputTarget(e.target)) return;
+
+  const key = (e.key || "").toLowerCase();
+
+  if (isModalOpen(dom.modalSettings)) {
+    if (key === "escape" && !e.repeat) {
+      e.preventDefault();
+      dom.modalSettings.classList.add("hidden");
+    }
+    return;
+  }
+
   if (state.screen !== "game") return;
 
-  if (e.key === "Escape" || e.key.toLowerCase() === "p") {
-    if (!state.ended) {
+  if (key === "escape" || key === "p") {
+    if (!state.ended && !e.repeat) {
       e.preventDefault();
       togglePause();
     }
     return;
   }
 
-  if (e.key.toLowerCase() === "r") {
-    if (!dom.modalPause.classList.contains("hidden") || !state.paused) {
+  if (key === "r") {
+    const canRestart =
+      !e.repeat &&
+      !isModalOpen(dom.modalComplete) &&
+      !isModalOpen(dom.modalVictory) &&
+      (!state.ended || isModalOpen(dom.modalGameOver));
+    if (canRestart) {
       e.preventDefault();
       hideAllGameplayModals();
       restartLevel();
@@ -783,9 +827,8 @@ function handleKeyDown(e) {
     return;
   }
 
-  if (state.paused || state.ended) return;
+  if (state.paused || state.ended || isAnyModalOpen()) return;
 
-  const key = e.key.toLowerCase();
   if (key === "arrowup" || key === "w") {
     e.preventDefault();
     movePlayer(0, -1);
@@ -3008,6 +3051,7 @@ if (typeof module !== "undefined" && module.exports) {
     playLevelTransition,
     togglePause,
     toggleSound,
+    isAnyModalOpen,
     handleKeyDown,
     updateHUD
   };

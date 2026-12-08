@@ -203,3 +203,42 @@ test("formatProgressSummary derives total sector count from LEVELS.length", () =
   const summary = game.formatProgressSummary();
   assert.ok(summary.includes(`1/${game.LEVELS.length} Sectors Completed`));
 });
+
+test("handleKeyDown ignores modifier combos, key repeat toggles, and restarts behind Victory/Complete modals", () => {
+  resetToTestState({ levelIndex: 0 });
+  let prevented = false;
+  const makeEvt = (key, extra = {}) => ({
+    key,
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    repeat: false,
+    target: null,
+    preventDefault() { prevented = true; },
+    ...extra
+  });
+
+  // Ctrl+R should not restart or preventDefault
+  game.movePlayer(1, 0);
+  const xAfterMove = game.state.player.x;
+  game.handleKeyDown(makeEvt("r", { ctrlKey: true }));
+  assert.equal(prevented, false);
+  assert.equal(game.state.player.x, xAfterMove);
+
+  // Repeated Escape should not double-toggle pause
+  game.handleKeyDown(makeEvt("Escape", { repeat: true }));
+  assert.equal(game.state.paused, false);
+
+  // Single P pauses; movement is ignored while paused
+  game.handleKeyDown(makeEvt("p"));
+  assert.equal(game.state.paused, true);
+  game.handleKeyDown(makeEvt("d"));
+  assert.equal(game.state.player.x, xAfterMove);
+
+  // When ended (e.g., Victory modal open), pressing R must not restart
+  game.state.paused = false;
+  game.state.ended = true;
+  game.handleKeyDown(makeEvt("r"));
+  assert.equal(game.state.ended, true);
+  assert.equal(game.state.player.x, xAfterMove);
+});
