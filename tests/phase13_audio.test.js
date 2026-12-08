@@ -241,3 +241,31 @@ test("Task 104: AudioEngine.win layers harmonic fanfare and extends cadence on f
     game.state.progress.volume = prevVol;
   }
 });
+
+test("Task 105: AudioEngine.lose distinguishes hazard, sentry, and moves failure curves", () => {
+  const prevWin = globalThis.window;
+  const prevSound = game.state.progress.soundOn;
+  const prevVol = game.state.progress.volume;
+  const harness = createMockAudioHarness();
+  globalThis.window = { AudioContext: harness.MockAudioContext };
+
+  try {
+    game.AudioEngine.ctx = null;
+    game.AudioEngine.resetAvailability();
+    game.state.progress.soundOn = true;
+    game.state.progress.volume = 0.8;
+
+    game.AudioEngine.lose("hazard");
+    const hazStart = harness.createdOscillators[0].ramps[0].v;
+    game.AudioEngine.lose("sentry");
+    const sentryStart = harness.createdOscillators[3].ramps[0].v;
+    assert.equal(game.AudioEngine.lastCue, "lose");
+    assert.equal(harness.createdOscillators.length, 6);
+    assert.ok(hazStart > sentryStart);
+  } finally {
+    game.AudioEngine.ctx = null;
+    globalThis.window = prevWin;
+    game.state.progress.soundOn = prevSound;
+    game.state.progress.volume = prevVol;
+  }
+});

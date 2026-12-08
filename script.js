@@ -472,9 +472,12 @@ const AudioEngine = {
     }
   },
 
-  lose() {
-    this.playTone(300, 180, 0.18, "sawtooth", 0.12, 0);
-    this.playTone(180, 75, 0.36, "sawtooth", 0.13, 0.16);
+  lose(cause = "default") {
+    this.lastCue = "lose";
+    const startFreq = cause === "hazard" ? 340 : cause === "sentry" ? 280 : 260;
+    this.playTone(startFreq, 175, 0.16, "sawtooth", 0.1, 0);
+    this.playTone(175, 70, 0.34, "sawtooth", 0.11, 0.14);
+    this.playTone(115, 52, 0.38, "triangle", 0.09, 0.14);
   }
 };
 
@@ -2384,7 +2387,7 @@ function movePlayer(dx, dy) {
   const isIlluminated = state.illuminatedTiles.has(key) && !state.laserDisrupted;
 
   if (tile === TILE_HAZARD && !isIlluminated) {
-    AudioEngine.lose();
+    AudioEngine.lose("hazard");
     spawnBurst(targetX + 0.5, targetY + 0.5, "#ff3b5c", 30, 4.4);
     triggerGameOver(
       "Entered an unstabilized Volatile Hazard Corridor! Rotate periscopes so a cobalt laser stabilizes the corridor first."
@@ -2747,7 +2750,7 @@ function manageMoveBudget(x, y, tile, isIlluminated) {
   if (state.remainingMoves <= 0 && !atUnlockedExit) {
     state.remainingMoves = 0;
     updateHUD();
-    AudioEngine.lose();
+    AudioEngine.lose("moves");
     triggerGameOver(
       "Move budget exhausted! Use beam-lit Exact-Match (◇) pads to refund steps along the route."
     );
@@ -3262,7 +3265,7 @@ function checkCollisions(dt) {
   if (state.checkpointShieldTimer <= 0) {
     for (const sentry of state.sentries) {
       if (checkSentryCollision(sentry, state.player.renderX, state.player.renderY)) {
-        AudioEngine.lose();
+        AudioEngine.lose("sentry");
         spawnBurst(state.player.renderX + 0.5, state.player.renderY + 0.5, "#ff3b5c", 30, 4.5);
         triggerGameOver("Intercepted by a patrolling Cobalt Mine Sentry!");
         return;
@@ -3277,7 +3280,7 @@ function checkCollisions(dt) {
       spawnBurst(state.player.x + 0.5, state.player.y + 0.5, "#ff5c7a", 1, 1.6);
     }
     if (state.hazardGraceTimer <= 0) {
-      AudioEngine.lose();
+      AudioEngine.lose("hazard");
       spawnBurst(state.player.x + 0.5, state.player.y + 0.5, "#ff3b5c", 28, 4.2);
       triggerGameOver(
         "Hazard Corridor destabilized under your feet! Re-align periscopes promptly after tremors."
