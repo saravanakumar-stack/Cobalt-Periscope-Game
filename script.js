@@ -433,7 +433,15 @@ const AudioEngine = {
   },
 
   tremorWarn() {
+    this.lastCue = "tremorWarn";
     this.playTone(95, 72, 0.25, "sawtooth", 0.08);
+  },
+
+  hazardWarn(urgency = 0) {
+    this.lastCue = "hazardWarn";
+    const lift = Math.max(0, Math.min(1, Number(urgency) || 0)) * 110;
+    this.playTone(460 + lift, 340 + lift, 0.1, "triangle", 0.085, 0);
+    this.playTone(580 + lift, 430 + lift, 0.11, "sine", 0.07, 0.09);
   },
 
   tremorStrike() {
@@ -2904,6 +2912,7 @@ function calculatePeriscopeBeams() {
     if (!state.hazardGraceActive) {
       state.hazardGraceActive = true;
       state.hazardGraceTimer = HAZARD_GRACE_DURATION;
+      AudioEngine.hazardWarn(0.5);
       showToast("BEAM LOST! Re-align prism or step off corridor!", "danger", 2.4);
     } else if (state.tremorFlashTimer > 1.5) {
       state.hazardGraceTimer = Math.max(state.hazardGraceTimer, HAZARD_GRACE_DURATION - 0.2);
@@ -3378,7 +3387,7 @@ function updateLaserDisruptions(dt) {
   const warnDur = cfg.warningDuration || Math.min(2.2, cfg.interval * 0.25);
   if (!state.disruptionWarning && state.disruptionTimer <= warnDur && state.disruptionTimer > 0) {
     state.disruptionWarning = true;
-    AudioEngine.tremorWarn();
+    AudioEngine.hazardWarn(0.8);
     showToast("CORE SURGE IMMINENT — STEP OFF VOLATILE BRIDGES!", "warn", 2.0);
   }
 

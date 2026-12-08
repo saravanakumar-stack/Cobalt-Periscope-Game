@@ -158,3 +158,30 @@ test("Task 101: AudioEngine.receptorActivate plays distinct 3-note harmonic tria
     game.state.progress.volume = prevVol;
   }
 });
+
+test("Task 102: AudioEngine.hazardWarn triggers urgency-scaled warning pulses", () => {
+  const prevWin = globalThis.window;
+  const prevSound = game.state.progress.soundOn;
+  const prevVol = game.state.progress.volume;
+  const harness = createMockAudioHarness();
+  globalThis.window = { AudioContext: harness.MockAudioContext };
+
+  try {
+    game.AudioEngine.ctx = null;
+    game.AudioEngine.resetAvailability();
+    game.state.progress.soundOn = true;
+    game.state.progress.volume = 0.8;
+
+    game.AudioEngine.hazardWarn(0);
+    const lowFreq = harness.createdOscillators[0].ramps[0].v;
+    game.AudioEngine.hazardWarn(1);
+    const highFreq = harness.createdOscillators[2].ramps[0].v;
+    assert.equal(game.AudioEngine.lastCue, "hazardWarn");
+    assert.ok(highFreq > lowFreq);
+  } finally {
+    game.AudioEngine.ctx = null;
+    globalThis.window = prevWin;
+    game.state.progress.soundOn = prevSound;
+    game.state.progress.volume = prevVol;
+  }
+});
