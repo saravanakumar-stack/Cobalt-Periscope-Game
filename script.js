@@ -1330,6 +1330,7 @@ function loadLevel(levelIndex) {
   }
 
   initAmbientParticles();
+  buildHudPrismChips();
   buildTouchPrismButtons();
   calculatePeriscopeBeams();
   resizeCanvas();
@@ -1351,6 +1352,42 @@ function initAmbientParticles() {
   }
 }
 
+function bindPrismControlButton(btn, nodeId) {
+  btn.addEventListener("click", () => {
+    if (!state.paused && !state.ended) {
+      rotatePrism(nodeId, 1);
+    }
+  });
+  btn.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    if (!state.paused && !state.ended) {
+      rotatePrism(nodeId, -1);
+    }
+  });
+  btn.addEventListener("pointerenter", () => {
+    state.hoverNodeId = nodeId;
+  });
+  btn.addEventListener("pointerleave", () => {
+    if (state.hoverNodeId === nodeId) state.hoverNodeId = null;
+  });
+}
+
+function buildHudPrismChips() {
+  if (!dom.hudPrismDirs) return;
+  dom.hudPrismDirs.innerHTML = "";
+  state.periscopes.forEach((node) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "prism-chip";
+    chip.dataset.nodeId = node.id;
+    chip.title = `Rotate ${node.id} (Click CW / Right-click CCW)`;
+    chip.textContent = `${node.id}:${DIR_VECTORS[node.dir].arrow}`;
+    chip.setAttribute("aria-label", `Rotate ${node.id}, currently pointing ${DIR_VECTORS[node.dir].name}`);
+    bindPrismControlButton(chip, node.id);
+    dom.hudPrismDirs.appendChild(chip);
+  });
+}
+
 function buildTouchPrismButtons() {
   if (!dom.prismTouchButtons) return;
   dom.prismTouchButtons.innerHTML = "";
@@ -1359,18 +1396,10 @@ function buildTouchPrismButtons() {
     btn.type = "button";
     btn.className = "prism-touch-btn";
     btn.dataset.nodeId = node.id;
+    btn.title = `Rotate ${node.id} (Tap CW / Right-click CCW)`;
     btn.textContent = `${node.id} ${DIR_VECTORS[node.dir].arrow}`;
-    btn.addEventListener("click", () => {
-      if (!state.paused && !state.ended) {
-        rotatePrism(node.id, 1);
-      }
-    });
-    btn.addEventListener("pointerenter", () => {
-      state.hoverNodeId = node.id;
-    });
-    btn.addEventListener("pointerleave", () => {
-      if (state.hoverNodeId === node.id) state.hoverNodeId = null;
-    });
+    btn.setAttribute("aria-label", `Rotate ${node.id}, currently pointing ${DIR_VECTORS[node.dir].name}`);
+    bindPrismControlButton(btn, node.id);
     dom.prismTouchButtons.appendChild(btn);
   });
 }
@@ -2007,14 +2036,22 @@ function updateHUD() {
     dom.hudNodesBar.style.width = `${linkPct}%`;
   }
 
-  dom.hudPrismDirs.innerHTML = "";
-  state.periscopes.forEach((p) => {
-    const chip = document.createElement("span");
-    const shifted = state.lastShiftedIds.includes(p.id);
-    chip.className = `prism-chip ${p.linked ? "linked" : ""} ${shifted ? "shifted" : ""}`;
-    chip.textContent = `${p.id}:${DIR_VECTORS[p.dir].arrow}`;
-    dom.hudPrismDirs.appendChild(chip);
-  });
+  if (dom.hudPrismDirs) {
+    const chips = dom.hudPrismDirs.querySelectorAll(".prism-chip");
+    chips.forEach((chip) => {
+      const p = state.periscopes.find((node) => node.id === chip.dataset.nodeId);
+      if (p) {
+        const shifted = state.lastShiftedIds.includes(p.id);
+        const dirInfo = DIR_VECTORS[p.dir];
+        chip.className = `prism-chip ${p.linked ? "linked" : ""} ${shifted ? "shifted" : ""}`.trim();
+        chip.textContent = `${p.id}:${dirInfo.arrow}`;
+        chip.setAttribute(
+          "aria-label",
+          `Rotate ${p.id}, pointing ${dirInfo.name}${p.linked ? ", linked" : ""}${shifted ? ", tremor shifted" : ""}`
+        );
+      }
+    });
+  }
 
   const touchBtns = dom.prismTouchButtons.querySelectorAll(".prism-touch-btn");
   touchBtns.forEach((btn) => {

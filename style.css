@@ -878,7 +878,19 @@ body {
   background: rgba(9, 25, 54, 0.96);
   border: 1px solid rgba(148, 163, 184, 0.35);
   color: var(--silver-mid);
-  transition: border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  cursor: pointer;
+  transition: border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.12s ease;
+}
+
+.prism-chip:hover {
+  border-color: var(--cobalt-bright);
+  color: var(--silver-bright);
+  transform: translateY(-1px);
+}
+
+.prism-chip:focus-visible {
+  outline: 2px solid var(--cobalt-bright);
+  outline-offset: 2px;
 }
 
 .prism-chip.linked {
