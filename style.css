@@ -1201,12 +1201,14 @@ kbd {
 
 .dpad {
   display: grid;
-  grid-template-columns: repeat(3, 44px);
-  grid-template-rows: repeat(3, 38px);
-  gap: 4px;
+  grid-template-columns: repeat(3, 46px);
+  grid-template-rows: repeat(3, 44px);
+  gap: 5px;
 }
 
 .dpad-btn {
+  min-width: 44px;
+  min-height: 44px;
   border: 1px solid rgba(148, 163, 184, 0.45);
   border-radius: 8px;
   background: linear-gradient(180deg, rgba(16, 42, 86, 0.94), rgba(8, 22, 48, 0.96));
@@ -1214,14 +1216,18 @@ kbd {
   font-size: 1rem;
   font-weight: 800;
   cursor: pointer;
+  touch-action: manipulation;
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
 }
 
-.dpad-btn:active {
+.dpad-btn:active,
+.dpad-btn.pressed {
   background: rgba(0, 208, 255, 0.35);
   border-color: var(--cobalt-bright);
+  transform: scale(0.95);
 }
 
 .dpad-up {
@@ -1279,7 +1285,9 @@ kbd {
 }
 
 .prism-touch-btn {
-  padding: 8px 11px;
+  min-width: 48px;
+  min-height: 44px;
+  padding: 8px 12px;
   border-radius: 8px;
   border: 1px solid rgba(148, 163, 184, 0.45);
   background: rgba(12, 35, 74, 0.94);
@@ -1288,6 +1296,7 @@ kbd {
   font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 .prism-touch-btn.linked {
@@ -1689,13 +1698,13 @@ body.high-contrast .prism-chip.shifted::after {
   }
 
   .dpad {
-    grid-template-columns: repeat(3, 38px);
-    grid-template-rows: repeat(3, 33px);
+    grid-template-columns: repeat(3, 44px);
+    grid-template-rows: repeat(3, 44px);
   }
 
   .prism-touch-btn {
-    padding: 6px 9px;
-    font-size: 0.74rem;
+    padding: 8px 10px;
+    font-size: 0.76rem;
   }
 
   .hud-actions {

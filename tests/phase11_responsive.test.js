@@ -10,3 +10,10 @@ test("Task 79: style.css defines compact mobile HUD grid layout for narrow scree
   assert.match(css, /\.hud-group\.hud-prisms/);
   assert.match(css, /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
 });
+
+test("Task 80: Touch buttons enforce >=44px hit targets and manipulation touch-action", () => {
+  const css = fs.readFileSync(path.join(__dirname, "..", "style.css"), "utf8");
+  assert.match(css, /\.dpad-btn\s*\{[^}]*min-height:\s*44px/);
+  assert.match(css, /\.prism-touch-btn\s*\{[^}]*min-height:\s*44px/);
+  assert.match(css, /touch-action:\s*manipulation/);
+});

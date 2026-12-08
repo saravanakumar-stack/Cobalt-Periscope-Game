@@ -1008,11 +1008,16 @@ function bindUIEvents() {
   // Mobile D-Pad (supports both snappy pointerdown and accessible/synthetic click without double-stepping)
   const bindDpad = (btn, dx, dy) => {
     let lastPointerMove = 0;
+    const clearPressed = () => btn.classList.remove("pressed");
     btn.addEventListener("pointerdown", (e) => {
       e.preventDefault();
+      btn.classList.add("pressed");
       lastPointerMove = performance.now();
       movePlayer(dx, dy);
     });
+    btn.addEventListener("pointerup", clearPressed);
+    btn.addEventListener("pointercancel", clearPressed);
+    btn.addEventListener("pointerleave", clearPressed);
     btn.addEventListener("click", (e) => {
       if (performance.now() - lastPointerMove > 350) {
         e.preventDefault();
