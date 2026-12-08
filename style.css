@@ -1625,6 +1625,15 @@ kbd {
   }
 }
 
+body.subtle-motion .scanline-overlay {
+  opacity: 0.16;
+}
+
+body.subtle-motion .btn-glow,
+body.subtle-motion .badge-pulse {
+  animation-duration: 5s;
+}
+
 body.reduced-motion .scanline-overlay {
   display: none;
 }

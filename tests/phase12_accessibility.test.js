@@ -180,3 +180,27 @@ test("Task 94: Accessible keyboard shortcut reference provides structured bindin
   assert.ok(groups.some((g) => g.items.some((i) => i.keys.includes("?"))));
   assert.ok(groups.some((g) => g.items.some((i) => i.keys.includes("WASD"))));
 });
+
+test("Task 95: Adjustable animation intensity supports full, subtle, and minimal modes cleanly", () => {
+  const prevIntensity = game.state.progress.animationIntensity;
+  const prevReduced = game.state.progress.reducedMotion;
+  try {
+    game.setAnimationIntensity("full");
+    assert.equal(game.getAnimationIntensity(), "full");
+    assert.equal(game.getAnimationScale(), 1);
+    assert.equal(game.isReducedMotionActive(), false);
+
+    game.setAnimationIntensity("subtle");
+    assert.equal(game.getAnimationIntensity(), "subtle");
+    assert.equal(game.getAnimationScale(), 0.45);
+    assert.equal(game.isReducedMotionActive(), false);
+
+    game.setAnimationIntensity("minimal");
+    assert.equal(game.getAnimationIntensity(), "minimal");
+    assert.equal(game.getAnimationScale(), 0);
+    assert.equal(game.isReducedMotionActive(), true);
+  } finally {
+    game.state.progress.animationIntensity = prevIntensity;
+    game.state.progress.reducedMotion = prevReduced;
+  }
+});

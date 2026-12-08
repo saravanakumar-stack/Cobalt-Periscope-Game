@@ -295,6 +295,7 @@ const state = {
     shakeOn: true,
     particlesOn: true,
     reducedMotion: false,
+    animationIntensity: "full", // full | subtle | minimal
     highContrast: false,
     touchMode: "auto" // auto | on | off
   }
@@ -519,6 +520,7 @@ function cacheDom() {
   dom.labelSettingVolume = document.getElementById("label-setting-volume");
   dom.btnSettingShake = document.getElementById("btn-setting-shake");
   dom.btnSettingParticles = document.getElementById("btn-setting-particles");
+  dom.btnSettingAnimationIntensity = document.getElementById("btn-setting-animation-intensity");
   dom.btnSettingReducedMotion = document.getElementById("btn-setting-reduced-motion");
   dom.btnSettingHighContrast = document.getElementById("btn-setting-high-contrast");
   dom.btnSettingControls = document.getElementById("btn-setting-controls");
@@ -588,8 +590,32 @@ function prefersSystemReducedMotion() {
   );
 }
 
+function getAnimationIntensity() {
+  if (state.progress.reducedMotion) return "minimal";
+  const raw = state.progress.animationIntensity;
+  if (raw === "minimal" || raw === "subtle" || raw === "full") return raw;
+  return "full";
+}
+
+function getAnimationScale() {
+  const mode = getAnimationIntensity();
+  if (mode === "minimal") return 0;
+  if (mode === "subtle") return 0.45;
+  return 1;
+}
+
+function setAnimationIntensity(level) {
+  const normalized = ["full", "subtle", "minimal"].includes(level) ? level : "full";
+  state.progress.animationIntensity = normalized;
+  state.progress.reducedMotion = normalized === "minimal";
+  saveProgress();
+  syncSettingsUI();
+  applyAccessibilityPreferences();
+  return normalized;
+}
+
 function isReducedMotionActive() {
-  return Boolean(state.progress.reducedMotion);
+  return Boolean(state.progress.reducedMotion) || state.progress.animationIntensity === "minimal";
 }
 
 function areEnvironmentalParticlesEnabled() {
@@ -602,7 +628,9 @@ function isHighContrastActive() {
 
 function applyAccessibilityPreferences() {
   if (typeof document === "undefined" || !document.body) return;
-  document.body.classList.toggle("reduced-motion", isReducedMotionActive());
+  const intensity = getAnimationIntensity();
+  document.body.classList.toggle("reduced-motion", intensity === "minimal");
+  document.body.classList.toggle("subtle-motion", intensity === "subtle");
   document.body.classList.toggle("high-contrast", isHighContrastActive());
 }
 
@@ -626,6 +654,9 @@ function loadProgress() {
         shakeOn: parsed.shakeOn !== undefined ? Boolean(parsed.shakeOn) : true,
         particlesOn: parsed.particlesOn !== undefined ? Boolean(parsed.particlesOn) : true,
         reducedMotion: parsed.reducedMotion !== undefined ? Boolean(parsed.reducedMotion) : defaultReduced,
+        animationIntensity: ["full", "subtle", "minimal"].includes(parsed.animationIntensity)
+          ? parsed.animationIntensity
+          : (parsed.reducedMotion || defaultReduced ? "minimal" : "full"),
         highContrast: parsed.highContrast !== undefined ? Boolean(parsed.highContrast) : false,
         touchMode: ["auto", "on", "off"].includes(parsed.touchMode) ? parsed.touchMode : "auto"
       };
@@ -643,6 +674,7 @@ function loadProgress() {
         shakeOn: true,
         particlesOn: true,
         reducedMotion: defaultReduced,
+        animationIntensity: defaultReduced ? "minimal" : "full",
         highContrast: false,
         touchMode: "auto"
       };
@@ -813,9 +845,21 @@ function bindUIEvents() {
     });
   }
 
+  if (dom.btnSettingAnimationIntensity) {
+    dom.btnSettingAnimationIntensity.addEventListener("click", () => {
+      const order = ["full", "subtle", "minimal"];
+      const curr = getAnimationIntensity();
+      const next = order[(order.indexOf(curr) + 1) % order.length];
+      AudioEngine.click();
+      setAnimationIntensity(next);
+      announceStatus(`Animation intensity set to ${next}`);
+    });
+  }
+
   if (dom.btnSettingReducedMotion) {
     dom.btnSettingReducedMotion.addEventListener("click", () => {
       state.progress.reducedMotion = !state.progress.reducedMotion;
+      state.progress.animationIntensity = state.progress.reducedMotion ? "minimal" : "full";
       AudioEngine.click();
       saveProgress();
       syncSettingsUI();
@@ -1700,6 +1744,11 @@ function syncSettingsUI() {
     const particlesEnabled = state.progress.particlesOn !== false;
     dom.btnSettingParticles.textContent = particlesEnabled ? "ON" : "OFF";
     dom.btnSettingParticles.setAttribute("aria-pressed", String(particlesEnabled));
+  }
+  if (dom.btnSettingAnimationIntensity) {
+    const level = getAnimationIntensity().toUpperCase();
+    dom.btnSettingAnimationIntensity.textContent = level;
+    dom.btnSettingAnimationIntensity.setAttribute("aria-label", `Animation intensity: ${level}`);
   }
   if (dom.btnSettingReducedMotion) {
     dom.btnSettingReducedMotion.textContent = state.progress.reducedMotion ? "ON" : "OFF";
@@ -5462,6 +5511,9 @@ if (typeof module !== "undefined" && module.exports) {
     clampVolume,
     setMasterVolume,
     isReducedMotionActive,
+    getAnimationIntensity,
+    getAnimationScale,
+    setAnimationIntensity,
     areEnvironmentalParticlesEnabled,
     isHighContrastActive,
     getColorblindTileOverlay,
