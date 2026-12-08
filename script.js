@@ -1051,6 +1051,12 @@ function handleKeyDown(e) {
       e.preventDefault();
       rotatePrism(targetId, key === "q" ? -1 : 1);
     }
+  } else if (key === "f") {
+    const targetId = state.hoverNodeId || state.periscopes[0]?.id;
+    if (targetId) {
+      e.preventDefault();
+      rotatePrism(targetId, 2);
+    }
   } else if (["1", "2", "3", "4"].includes(key)) {
     const idx = Number(key) - 1;
     if (state.periscopes[idx]) {
@@ -1069,7 +1075,7 @@ function handleCanvasPointerDown(e) {
   const node = state.periscopes.find((p) => p.x === tile.x && p.y === tile.y);
   if (node) {
     e.preventDefault();
-    const delta = e.button === 2 ? -1 : 1;
+    const delta = e.button === 2 ? -1 : e.button === 1 ? 2 : 1;
     rotatePrism(node.id, delta);
   }
 }
@@ -1858,18 +1864,19 @@ function manageMoveBudget(x, y, tile, isIlluminated) {
 // ----------------------------------------------------------------------------
 // 5. PRISM ROTATION
 // ----------------------------------------------------------------------------
-function rotatePrism(nodeId, delta = 1) {
-  if (state.screen !== "game" || state.paused || state.ended) return;
+function normalizeDirection(dir) {
+  const num = Number(dir);
+  if (!Number.isInteger(num)) return null;
+  return ((num % 4) + 4) % 4;
+}
 
-  const node = state.periscopes.find((p) => p.id === nodeId);
-  if (!node) return;
-
+function applyPrismOrientation(node, nextDir, trailSign = 1) {
   const prevReceptor = state.receptorPowered;
   const prevLinkedCount = state.periscopes.filter((p) => p.linked).length;
 
-  node.dir = (node.dir + (delta >= 0 ? 1 : 3)) % 4;
+  node.dir = nextDir;
   node.pulse = 1.0;
-  node.rotTrail = delta >= 0 ? 1.0 : -1.0;
+  node.rotTrail = trailSign;
   state.prismRotations += 1;
   state.lastShiftedIds = state.lastShiftedIds.filter((id) => id !== node.id);
 
@@ -1886,6 +1893,36 @@ function rotatePrism(nodeId, delta = 1) {
   } else if (newLinkedCount > prevLinkedCount) {
     AudioEngine.linkBeam();
   }
+}
+
+function setPrismDirection(nodeId, targetDir) {
+  if (state.screen !== "game" || state.paused || state.ended) return false;
+  const normalized = normalizeDirection(targetDir);
+  if (normalized === null) return false;
+
+  const node = state.periscopes.find((p) => p.id === nodeId);
+  if (!node || node.dir === normalized) return false;
+
+  const diff = ((normalized - node.dir + 4) % 4);
+  const trailSign = diff === 3 ? -1 : 1;
+  applyPrismOrientation(node, normalized, trailSign);
+  return true;
+}
+
+function rotatePrism(nodeId, delta = 1) {
+  if (state.screen !== "game" || state.paused || state.ended) return false;
+
+  const node = state.periscopes.find((p) => p.id === nodeId);
+  if (!node) return false;
+
+  const step = Number.isInteger(delta) ? delta : delta >= 0 ? 1 : -1;
+  if (step % 4 === 0) return false;
+  const nextDir = normalizeDirection(node.dir + step);
+  if (nextDir === null) return false;
+
+  const trailSign = step < 0 ? -1.0 : 1.0;
+  applyPrismOrientation(node, nextDir, trailSign);
+  return true;
 }
 
 // ----------------------------------------------------------------------------
@@ -3765,6 +3802,8 @@ if (typeof module !== "undefined" && module.exports) {
     getLockedExitMessage,
     isTileWalkable,
     manageMoveBudget,
+    normalizeDirection,
+    setPrismDirection,
     rotatePrism,
     calculatePeriscopeBeams,
     traceBeamFromNode,
