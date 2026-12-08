@@ -251,6 +251,7 @@ const state = {
   shakeIntensity: 0,
 
   disruptionTimer: 0,
+  disruptionWarning: false,
   laserDisrupted: false,
   disruptionRemaining: 0,
 
@@ -1715,6 +1716,7 @@ function loadLevel(levelIndex) {
   state.shakeIntensity = 0;
 
   state.disruptionTimer = def.disruptionConfig.enabled ? def.disruptionConfig.interval : 0;
+  state.disruptionWarning = false;
   state.laserDisrupted = false;
   state.disruptionRemaining = 0;
 
@@ -3569,6 +3571,21 @@ function renderTremorWaves(ctx, ts) {
   ctx.restore();
 }
 
+function getHazardVisualState(x, y) {
+  const key = `${x},${y}`;
+  const isLit = state.illuminatedTiles.has(key) && !state.laserDisrupted;
+  if (isLit) {
+    if (state.tremorWarning || state.disruptionWarning) {
+      return "warning";
+    }
+    return "safe";
+  }
+  if (state.hazardGraceActive && state.player.x === x && state.player.y === y) {
+    return "recovering";
+  }
+  return "active";
+}
+
 function renderTile(ctx, x, y, ts) {
   const tile = state.grid[y][x];
   const px = x * ts;
@@ -3660,7 +3677,8 @@ function renderTile(ctx, x, y, ts) {
 
   if (tile === TILE_HAZARD) {
     const hc = isHighContrastActive();
-    if (isLit) {
+    const hazardState = getHazardVisualState(x, y);
+    if (hazardState === "safe" || hazardState === "warning") {
       // Glowing Stabilized Safe Cobalt Force-Bridge
       const scanShift = ((state.time * 1.4) % 1) * ts;
       const bridgeGrad = ctx.createLinearGradient(px, py, px + ts, py + ts);
@@ -3678,20 +3696,26 @@ function renderTile(ctx, x, y, ts) {
       ctx.fillRect(px + scanShift - ts * 0.25, py + 3, ts * 0.25, ts - 6);
       ctx.restore();
 
-      ctx.strokeStyle = hc ? "#ffffff" : "#00d8ff";
-      ctx.lineWidth = hc ? 2.4 : 1.8;
+      if (hazardState === "warning") {
+        const warnPulse = isReducedMotionActive() ? 0.75 : 0.45 + Math.sin(state.time * 14) * 0.35;
+        ctx.strokeStyle = `rgba(255, 176, 32, ${warnPulse})`;
+        ctx.lineWidth = hc ? 2.8 : 2.2;
+      } else {
+        ctx.strokeStyle = hc ? "#ffffff" : "#00d8ff";
+        ctx.lineWidth = hc ? 2.4 : 1.8;
+      }
       ctx.strokeRect(px + 3, py + 3, ts - 6, ts - 6);
 
       // Silver lock corners
-      ctx.fillStyle = "#e2e8f0";
+      ctx.fillStyle = hazardState === "warning" ? "#ffb020" : "#e2e8f0";
       ctx.fillRect(px + 2, py + 2, 4, 4);
       ctx.fillRect(px + ts - 6, py + ts - 6, 4, 4);
 
-      ctx.fillStyle = hc ? "#ffffff" : "rgba(207, 250, 254, 0.96)";
+      ctx.fillStyle = hazardState === "warning" ? "#ffd37a" : (hc ? "#ffffff" : "rgba(207, 250, 254, 0.96)");
       ctx.font = `800 ${Math.max(7, Math.floor(ts * 0.145))}px ${getMonoFont()}`;
       ctx.textAlign = "left";
       ctx.textBaseline = "top";
-      ctx.fillText(hc ? "✓ SAFE" : "SAFE", px + ts * 0.09, py + ts * 0.09);
+      ctx.fillText(hazardState === "warning" ? "WARN" : (hc ? "✓ SAFE" : "SAFE"), px + ts * 0.09, py + ts * 0.09);
     } else {
       // Dangerous Unstabilized Hazard Corridor (colorblind-safe amber-orange + crosshatch + HAZ badge in HC)
       const pulse = hc ? 0.9 : 0.55 + Math.sin(state.time * 7 + x) * 0.25;
@@ -4687,6 +4711,7 @@ if (typeof module !== "undefined" && module.exports) {
     pointToSegmentDistance,
     checkSentryCollision,
     checkCollisions,
+    getHazardVisualState,
     getHazardGraceRatio,
     updateMagneticTremors,
     triggerMagneticTremor,

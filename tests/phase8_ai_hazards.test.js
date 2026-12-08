@@ -92,3 +92,22 @@ test("Task 53: Swept sentry collision detects mid-step overlap and respects chec
   game.checkCollisions(0.016);
   assert.equal(game.state.ended, false);
 });
+
+test("Task 54: getHazardVisualState transitions cleanly across active, safe, warning, and recovering states", () => {
+  game.state.screen = "game";
+  game.loadLevel(0); // (4,2) is TILE_HAZARD, initially unlit
+  assert.equal(game.getHazardVisualState(4, 2), "active");
+
+  game.setPrismDirection("P1", 1); // Lights (4,2)
+  assert.equal(game.getHazardVisualState(4, 2), "safe");
+
+  game.state.tremorWarning = true;
+  assert.equal(game.getHazardVisualState(4, 2), "warning");
+  game.state.tremorWarning = false;
+
+  // Standing on (4,2) and losing beam puts tile in recovering grace state
+  game.state.player.x = 4;
+  game.state.player.y = 2;
+  game.setPrismDirection("P1", 2);
+  assert.equal(game.getHazardVisualState(4, 2), "recovering");
+});
