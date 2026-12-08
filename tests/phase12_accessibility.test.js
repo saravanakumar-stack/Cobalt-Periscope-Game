@@ -159,3 +159,13 @@ test("Task 92: Live status announcements update #sr-announcer and integrate with
     game.state.toastPriority = 0;
   }
 });
+
+test("Task 93: Universal :focus-visible rings cover controls, cards, sliders, and focusable canvas", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const css = fs.readFileSync(path.join(__dirname, "..", "style.css"), "utf8");
+  assert.match(html, /id="gameCanvas"[^>]*tabindex="0"/);
+  assert.match(css, /:focus-visible,/);
+  assert.match(css, /#gameCanvas:focus-visible/);
+  assert.match(css, /\.btn-danger:focus-visible/);
+  assert.match(css, /\.level-card:focus-within/);
+});

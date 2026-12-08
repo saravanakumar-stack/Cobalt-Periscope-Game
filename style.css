@@ -355,13 +355,26 @@ body {
   transform: translateY(1px);
 }
 
+:focus-visible,
 .btn:focus-visible,
 .btn-mini:focus-visible,
 .dpad-btn:focus-visible,
-.prism-touch-btn:focus-visible {
-  outline: 2px solid var(--cobalt-bright);
+.prism-touch-btn:focus-visible,
+.prism-chip:focus-visible,
+#gameCanvas:focus-visible {
+  outline: 2px solid #7de8ff;
   outline-offset: 2px;
-  box-shadow: 0 0 0 4px rgba(0, 208, 255, 0.22);
+  box-shadow: 0 0 0 4px rgba(0, 208, 255, 0.28);
+}
+
+.btn-danger:focus-visible {
+  outline-color: #ffd37a;
+  box-shadow: 0 0 0 4px rgba(255, 176, 32, 0.3);
+}
+
+.level-card:focus-within {
+  border-color: var(--cobalt-bright);
+  box-shadow: 0 0 0 2px rgba(0, 208, 255, 0.28), 0 12px 26px rgba(0, 0, 0, 0.55);
 }
 
 .btn:disabled {
