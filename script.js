@@ -1666,6 +1666,8 @@ function loadLevel(levelIndex) {
     y: s.waypoints[0][1],
     angle: 0,
     scanPulse: Math.random() * Math.PI * 2,
+    detectFlash: 0,
+    detectNotified: false,
     trail: []
   }));
 
@@ -2599,9 +2601,48 @@ function computePreviewBeamSegments(nodeId, delta = 1) {
 // ----------------------------------------------------------------------------
 // 7. ENEMY PATROL MOVEMENT
 // ----------------------------------------------------------------------------
+function hasTileLineOfSight(x1, y1, x2, y2) {
+  const steps = Math.max(4, Math.ceil(Math.hypot(x2 - x1, y2 - y1) * 4));
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    const gx = Math.floor(x1 + (x2 - x1) * t + 0.5);
+    const gy = Math.floor(y1 + (y2 - y1) * t + 0.5);
+    const tile = state.grid[gy]?.[gx];
+    if (tile === TILE_WALL || tile === TILE_CRYSTAL) return false;
+  }
+  return true;
+}
+
+function isPlayerInSentryVision(sentry, px = state.player.renderX, py = state.player.renderY) {
+  const dx = px - sentry.x;
+  const dy = py - sentry.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist > 2.35) return false;
+  if (dist > 1.15) {
+    const ux = dx / dist;
+    const uy = dy / dist;
+    const dot = ux * Math.cos(sentry.angle) + uy * Math.sin(sentry.angle);
+    if (dot < 0.45) return false;
+  }
+  return hasTileLineOfSight(sentry.x, sentry.y, px, py);
+}
+
 function updateEnemyPatrols(dt) {
   state.sentries.forEach((sentry) => {
     sentry.scanPulse += dt * 4.8;
+    if (sentry.detectFlash > 0) {
+      sentry.detectFlash = Math.max(0, sentry.detectFlash - dt * 1.8);
+    }
+    const spotted = isPlayerInSentryVision(sentry);
+    if (spotted) {
+      sentry.detectFlash = Math.max(sentry.detectFlash || 0, 0.85);
+      if (!sentry.detectNotified) {
+        sentry.detectNotified = true;
+        spawnBurst(sentry.x + 0.5, sentry.y + 0.5, "#ffb020", 8, 2.0);
+      }
+    } else {
+      sentry.detectNotified = false;
+    }
     if (sentry.waypoints.length < 2) return;
 
     const targetIdx = sentry.forward ? sentry.waypointIndex + 1 : sentry.waypointIndex - 1;
@@ -4321,6 +4362,17 @@ function renderSentry(ctx, sentry, ts) {
   ctx.arc(ex, ey, r * 0.1, 0, Math.PI * 2);
   ctx.fill();
 
+  if ((sentry.detectFlash || 0) > 0.05) {
+    ctx.fillStyle = `rgba(255, 176, 32, ${Math.min(1, sentry.detectFlash)})`;
+    ctx.strokeStyle = "#020816";
+    ctx.lineWidth = 2.5;
+    ctx.font = `900 ${Math.max(10, Math.floor(ts * 0.28))}px ${getMonoFont()}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    ctx.strokeText("!", cx, cy - r * 1.15);
+    ctx.fillText("!", cx, cy - r * 1.15);
+  }
+
   ctx.restore();
 }
 
@@ -4541,6 +4593,8 @@ if (typeof module !== "undefined" && module.exports) {
     traceRayFromGrid,
     computePreviewBeamSegments,
     updateEnemyPatrols,
+    hasTileLineOfSight,
+    isPlayerInSentryVision,
     checkCollisions,
     getHazardGraceRatio,
     updateMagneticTremors,
