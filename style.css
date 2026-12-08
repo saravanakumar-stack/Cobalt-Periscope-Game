@@ -340,6 +340,15 @@ body {
   transform: translateY(1px);
 }
 
+.btn:focus-visible,
+.btn-mini:focus-visible,
+.dpad-btn:focus-visible,
+.prism-touch-btn:focus-visible {
+  outline: 2px solid var(--cobalt-bright);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(0, 208, 255, 0.22);
+}
+
 .btn:disabled {
   opacity: 0.42;
   cursor: not-allowed;

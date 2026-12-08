@@ -251,6 +251,7 @@ const state = {
   fxParticles: [],
   floatingTexts: [],
   toastTimer: 0,
+  lastFocusedElement: null,
   transitionTimeout: null,
   transitionHideTimeout: null,
   transitionToken: 0,
@@ -635,7 +636,7 @@ function bindUIEvents() {
   dom.btnSettings.addEventListener("click", () => {
     AudioEngine.click();
     syncSettingsUI();
-    dom.modalSettings.classList.remove("hidden");
+    openModal(dom.modalSettings);
   });
 
   dom.btnTitleSound.addEventListener("click", toggleSound);
@@ -651,7 +652,7 @@ function bindUIEvents() {
     AudioEngine.click();
     showScreen(instructionsReturnScreen);
     if (instructionsReturnScreen === "game" && state.paused) {
-      dom.modalPause.classList.remove("hidden");
+      openModal(dom.modalPause);
     }
   });
 
@@ -701,7 +702,7 @@ function bindUIEvents() {
 
   dom.btnSettingsClose.addEventListener("click", () => {
     AudioEngine.click();
-    dom.modalSettings.classList.add("hidden");
+    closeModal(dom.modalSettings);
   });
 
   // HUD Controls
@@ -869,10 +870,18 @@ function handleKeyDown(e) {
 
   const key = (e.key || "").toLowerCase();
 
+  if (key === "tab") {
+    const activeModal = getActiveModal();
+    if (activeModal) {
+      trapModalTabFocus(e, activeModal);
+    }
+    return;
+  }
+
   if (isModalOpen(dom.modalSettings)) {
     if (key === "escape" && !e.repeat) {
       e.preventDefault();
-      dom.modalSettings.classList.add("hidden");
+      closeModal(dom.modalSettings);
     }
     return;
   }
@@ -1068,12 +1077,83 @@ function playLevelTransition(levelDef) {
   }, 520);
 }
 
+function getModalFocusableElements(modalEl) {
+  if (!modalEl || typeof modalEl.querySelectorAll !== "function") return [];
+  const selector = [
+    "button:not([disabled])",
+    "input:not([disabled])",
+    "select:not([disabled])",
+    "a[href]",
+    '[tabindex]:not([tabindex="-1"])'
+  ].join(",");
+  return Array.from(modalEl.querySelectorAll(selector)).filter((el) => {
+    return el.offsetParent !== null || el === document.activeElement;
+  });
+}
+
+function getActiveModal() {
+  const modals = [
+    dom.modalSettings,
+    dom.modalPause,
+    dom.modalComplete,
+    dom.modalGameOver,
+    dom.modalVictory
+  ];
+  return modals.find((m) => isModalOpen(m)) || null;
+}
+
+function openModal(modalEl) {
+  if (!modalEl) return;
+  if (typeof document !== "undefined" && document.activeElement && !modalEl.contains(document.activeElement)) {
+    state.lastFocusedElement = document.activeElement;
+  }
+  modalEl.classList.remove("hidden");
+  const focusables = getModalFocusableElements(modalEl);
+  if (focusables.length > 0 && typeof focusables[0].focus === "function") {
+    focusables[0].focus();
+  }
+}
+
+function closeModal(modalEl, restoreFocus = true) {
+  if (!modalEl) return;
+  modalEl.classList.add("hidden");
+  if (restoreFocus && !getActiveModal() && state.lastFocusedElement) {
+    const target = state.lastFocusedElement;
+    state.lastFocusedElement = null;
+    if (target.isConnected && typeof target.focus === "function") {
+      target.focus();
+    }
+  }
+}
+
+function trapModalTabFocus(e, modalEl) {
+  const focusables = getModalFocusableElements(modalEl);
+  if (focusables.length === 0) {
+    e.preventDefault();
+    return;
+  }
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  const current = typeof document !== "undefined" ? document.activeElement : null;
+
+  if (e.shiftKey) {
+    if (!current || current === first || !modalEl.contains(current)) {
+      e.preventDefault();
+      last.focus();
+    }
+  } else if (!current || current === last || !modalEl.contains(current)) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+
 function hideAllGameplayModals() {
   if (!dom.modalPause) return;
   dom.modalPause.classList.add("hidden");
   dom.modalComplete.classList.add("hidden");
   dom.modalGameOver.classList.add("hidden");
   dom.modalVictory.classList.add("hidden");
+  state.lastFocusedElement = null;
 }
 
 function startLevelFromMenu(index) {
@@ -1120,7 +1200,8 @@ function togglePause(forceState) {
     lastFrameTime = performance.now();
   }
   if (dom.modalPause) {
-    dom.modalPause.classList.toggle("hidden", !state.paused);
+    if (state.paused) openModal(dom.modalPause);
+    else closeModal(dom.modalPause);
   }
 }
 
@@ -2042,7 +2123,7 @@ function completeLevel() {
     dom.completeSubtitle.textContent = `Level ${lvlId} (${state.level.name}) cleared! Level ${lvlId + 1
       } is now unlocked.`;
     dom.completeStats.innerHTML = statsMarkup;
-    dom.modalComplete.classList.remove("hidden");
+    openModal(dom.modalComplete);
   }
 }
 
@@ -2063,7 +2144,7 @@ function openVictoryModal() {
     <div class="stat-cell"><span class="k">FINAL BUDGET LEFT</span><span class="v">${state.remainingMoves} / ${state.maxMoves}</span></div>
     <div class="stat-cell"><span class="k">COMBINED SURPLUS</span><span class="v">${totalBestMoves} MOVES</span></div>
   `;
-  dom.modalVictory.classList.remove("hidden");
+  openModal(dom.modalVictory);
 }
 
 function triggerGameOver(reason) {
@@ -2077,7 +2158,7 @@ function triggerGameOver(reason) {
     <div class="stat-cell"><span class="k">POSITION</span><span class="v">(${state.player.x}, ${state.player.y})</span></div>
     <div class="stat-cell"><span class="k">TIME ELAPSED</span><span class="v">${formatElapsedTime(state.elapsedTime)}</span></div>
   `;
-  dom.modalGameOver.classList.remove("hidden");
+  openModal(dom.modalGameOver);
 }
 
 // ----------------------------------------------------------------------------
@@ -3514,6 +3595,9 @@ if (typeof module !== "undefined" && module.exports) {
     handleWindowBlur,
     toggleSound,
     isAnyModalOpen,
+    openModal,
+    closeModal,
+    trapModalTabFocus,
     handleKeyDown,
     updateHUD
   };

@@ -435,3 +435,50 @@ test("calculateEfficiencyStars rates 1-3 stars fairly and preserves bestStars", 
   game.completeLevel();
   assert.equal(game.state.progress.completed[1].bestStars, 3);
 });
+
+test("openModal, closeModal, and trapModalTabFocus manage focus inside modals", () => {
+  const makeBtn = (id) => ({
+    id,
+    isConnected: true,
+    offsetParent: {},
+    focused: false,
+    focus() { this.focused = true; }
+  });
+  const btn1 = makeBtn("b1");
+  const btn2 = makeBtn("b2");
+  const triggerBtn = makeBtn("trigger");
+
+  const origDoc = global.document;
+  const fakeModal = {
+    classes: new Set(["hidden"]),
+    classList: {
+      add(c) { fakeModal.classes.add(c); },
+      remove(c) { fakeModal.classes.delete(c); },
+      contains(c) { return fakeModal.classes.has(c); }
+    },
+    contains(el) { return el === btn1 || el === btn2; },
+    querySelectorAll() { return [btn1, btn2]; }
+  };
+
+  global.document = { activeElement: triggerBtn };
+  try {
+    game.openModal(fakeModal);
+    assert.equal(fakeModal.classes.has("hidden"), false);
+    assert.equal(btn1.focused, true);
+
+    // Tabbing from last element wraps to first
+    global.document.activeElement = btn2;
+    btn1.focused = false;
+    let prevented = false;
+    game.trapModalTabFocus({ shiftKey: false, preventDefault() { prevented = true; } }, fakeModal);
+    assert.equal(prevented, true);
+    assert.equal(btn1.focused, true);
+
+    // Closing restores focus to trigger element
+    game.closeModal(fakeModal);
+    assert.equal(fakeModal.classes.has("hidden"), true);
+    assert.equal(triggerBtn.focused, true);
+  } finally {
+    global.document = origDoc;
+  }
+});
