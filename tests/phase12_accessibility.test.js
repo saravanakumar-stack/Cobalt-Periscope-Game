@@ -241,3 +241,67 @@ test("Task 97: Non-audio visual feedback mirrors blocked steps, locked exits, tr
     game.state.progress.soundOn = prevSound;
   }
 });
+
+test("Task 98: Accessibility preference validation sanitizes corrupted storage, aligns combined modes, and preserves prefs across progress reset", () => {
+  const prevStorage = globalThis.localStorage;
+  const prevDocument = globalThis.document;
+  const store = new Map();
+  const bodyClasses = new Set();
+
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v))
+  };
+  globalThis.document = {
+    body: {
+      classList: {
+        toggle: (cls, force) => (force ? bodyClasses.add(cls) : bodyClasses.delete(cls))
+      }
+    }
+  };
+
+  try {
+    // 1. Invalid / mismatched fields sanitize cleanly
+    store.set(
+      game.STORAGE_KEY,
+      JSON.stringify({
+        animationIntensity: "turbo",
+        reducedMotion: true,
+        touchMode: "joystick",
+        volume: 5,
+        highContrast: 1,
+        particlesOn: false
+      })
+    );
+    game.loadProgress();
+    assert.equal(game.state.progress.animationIntensity, "minimal");
+    assert.equal(game.state.progress.reducedMotion, true);
+    assert.equal(game.state.progress.touchMode, "auto");
+    assert.equal(game.state.progress.volume, 1);
+    assert.equal(game.state.progress.highContrast, true);
+    assert.equal(game.state.progress.particlesOn, false);
+
+    // 2. Body class combinations apply cleanly
+    game.applyAccessibilityPreferences();
+    assert.equal(bodyClasses.has("reduced-motion"), true);
+    assert.equal(bodyClasses.has("subtle-motion"), false);
+    assert.equal(bodyClasses.has("high-contrast"), true);
+
+    game.setAnimationIntensity("subtle");
+    game.applyAccessibilityPreferences();
+    assert.equal(bodyClasses.has("reduced-motion"), false);
+    assert.equal(bodyClasses.has("subtle-motion"), true);
+    assert.equal(bodyClasses.has("high-contrast"), true);
+
+    // 3. Resetting campaign progression preserves accessibility preferences
+    game.state.progress.unlockedLevel = 3;
+    game.resetAllProgress();
+    assert.equal(game.state.progress.unlockedLevel, 1);
+    assert.equal(game.state.progress.highContrast, true);
+    assert.equal(game.state.progress.animationIntensity, "subtle");
+    assert.equal(game.state.progress.particlesOn, false);
+  } finally {
+    globalThis.localStorage = prevStorage;
+    globalThis.document = prevDocument;
+  }
+});

@@ -660,6 +660,11 @@ function loadProgress() {
         highContrast: parsed.highContrast !== undefined ? Boolean(parsed.highContrast) : false,
         touchMode: ["auto", "on", "off"].includes(parsed.touchMode) ? parsed.touchMode : "auto"
       };
+      if (state.progress.reducedMotion) {
+        state.progress.animationIntensity = "minimal";
+      } else if (state.progress.animationIntensity === "minimal") {
+        state.progress.reducedMotion = true;
+      }
     } else {
       state.progress = {
         unlockedLevel: 1,
@@ -5565,6 +5570,7 @@ if (typeof module !== "undefined" && module.exports) {
     setAnimationIntensity,
     areEnvironmentalParticlesEnabled,
     isHighContrastActive,
+    applyAccessibilityPreferences,
     getColorblindTileOverlay,
     applyAccessibilityPreferences,
     formatElapsedTime,
