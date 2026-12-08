@@ -1,5 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const game = require("../script.js");
 
 function createMockCtx() {
@@ -76,4 +78,14 @@ test("Task 89: Colorblind mode adds non-color geometric symbols and patterns acr
   } finally {
     game.state.progress.highContrast = prevHC;
   }
+});
+
+test("Task 90: High-contrast mode refines tokens and borders across menus, modals, buttons, and HUD", () => {
+  const css = fs.readFileSync(path.join(__dirname, "..", "style.css"), "utf8");
+  assert.match(css, /body\.high-contrast\s*\{[^}]*--text-main:\s*#ffffff/s);
+  assert.match(css, /body\.high-contrast\s+\.modal-card/);
+  assert.match(css, /body\.high-contrast\s+\.setting-row/);
+  assert.match(css, /body\.high-contrast\s+\.touch-controls/);
+  assert.match(css, /body\.high-contrast\s+\.btn-hud/);
+  assert.match(css, /body\.high-contrast\s+:focus-visible/);
 });

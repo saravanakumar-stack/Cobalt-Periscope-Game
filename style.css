@@ -1616,9 +1616,12 @@ body.reduced-motion .level-transition {
 /* High-Contrast & Colorblind Accessibility Mode */
 body.high-contrast {
   --text-main: #ffffff;
-  --text-muted: #d8e6f8;
-  --border-silver: rgba(255, 255, 255, 0.72);
+  --text-muted: #e6f0ff;
+  --silver-mid: #e2e8f0;
+  --silver-bright: #ffffff;
+  --border-silver: rgba(255, 255, 255, 0.85);
   --cobalt-bright: #00f5ff;
+  --cobalt-mid: #38e8ff;
   --danger: #ff9f1c;
   --safe-emerald: #5effd6;
 }
@@ -1627,10 +1630,49 @@ body.high-contrast .panel,
 body.high-contrast .game-hud,
 body.high-contrast .canvas-stage,
 body.high-contrast .level-card,
-body.high-contrast .info-box {
-  background: #030916;
+body.high-contrast .info-box,
+body.high-contrast .modal-card,
+body.high-contrast .setting-row,
+body.high-contrast .stat-cell,
+body.high-contrast .controls-ref-card,
+body.high-contrast .touch-controls,
+body.high-contrast .pause-summary,
+body.high-contrast .tutorial-banner,
+body.high-contrast .canvas-toast {
+  background: #020712;
   border-width: 2px;
-  border-color: rgba(255, 255, 255, 0.75);
+  border-color: rgba(255, 255, 255, 0.85);
+}
+
+body.high-contrast .btn,
+body.high-contrast .btn-hud,
+body.high-contrast .btn-toggle,
+body.high-contrast .dpad-btn,
+body.high-contrast .prism-touch-btn {
+  border-width: 2px;
+  border-color: rgba(255, 255, 255, 0.8);
+  color: #ffffff;
+}
+
+body.high-contrast .btn-primary {
+  background: #0058cc;
+  border-color: #00f5ff;
+}
+
+body.high-contrast .btn-ghost,
+body.high-contrast .btn-secondary {
+  background: #07142b;
+}
+
+body.high-contrast kbd {
+  background: #000000;
+  color: #ffffff;
+  border-color: #ffffff;
+}
+
+body.high-contrast :focus-visible {
+  outline: 3px solid #ffe866;
+  outline-offset: 2px;
 }
 
 body.high-contrast .prism-chip.linked {
