@@ -1656,22 +1656,27 @@ function loadLevel(levelIndex) {
   }));
 
   // Initialize Sentries
-  state.sentries = def.sentries.map((s) => ({
-    id: s.id,
-    waypoints: s.waypoints.map(([wx, wy]) => ({ x: wx, y: wy })),
-    speed: s.speed,
-    waypointIndex: 0,
-    forward: true,
-    x: s.waypoints[0][0],
-    y: s.waypoints[0][1],
-    angle: 0,
-    scanPulse: Math.random() * Math.PI * 2,
-    detectFlash: 0,
-    detectNotified: false,
-    alertState: "patrol",
-    recoveryTimer: 0,
-    trail: []
-  }));
+  state.sentries = def.sentries.map((s) => {
+    const wp0 = s.waypoints[0];
+    const wp1 = s.waypoints[1] || wp0;
+    const initAngle = Math.atan2(wp1[1] - wp0[1], wp1[0] - wp0[0]);
+    return {
+      id: s.id,
+      waypoints: s.waypoints.map(([wx, wy]) => ({ x: wx, y: wy })),
+      speed: s.speed,
+      waypointIndex: 0,
+      forward: true,
+      x: wp0[0],
+      y: wp0[1],
+      angle: initAngle,
+      scanPulse: Math.random() * Math.PI * 2,
+      detectFlash: 0,
+      detectNotified: false,
+      alertState: "patrol",
+      recoveryTimer: 0,
+      trail: []
+    };
+  });
 
   // Reset Budgets & Tracking
   if (!state.progress.stats) {
@@ -2651,45 +2656,55 @@ function updateSentryAlertState(sentry, spotted, dt) {
 }
 
 function updateEnemyPatrols(dt) {
+  const safeDt = Math.max(0, Number(dt) || 0);
+  if (safeDt <= 0) return;
+
   state.sentries.forEach((sentry) => {
-    sentry.scanPulse += dt * 4.8;
+    sentry.scanPulse += safeDt * 4.8;
     if (sentry.detectFlash > 0) {
-      sentry.detectFlash = Math.max(0, sentry.detectFlash - dt * 1.8);
+      sentry.detectFlash = Math.max(0, sentry.detectFlash - safeDt * 1.8);
     }
     const spotted = isPlayerInSentryVision(sentry);
-    updateSentryAlertState(sentry, spotted, dt);
+    updateSentryAlertState(sentry, spotted, safeDt);
     if (sentry.waypoints.length < 2) return;
-
-    const targetIdx = sentry.forward ? sentry.waypointIndex + 1 : sentry.waypointIndex - 1;
-    const target = sentry.waypoints[targetIdx];
-
-    const dx = target.x - sentry.x;
-    const dy = target.y - sentry.y;
-    const dist = Math.hypot(dx, dy);
-    const step = sentry.speed * dt;
-
-    if (dist > 0.0001) {
-      sentry.angle = Math.atan2(dy, dx);
-    }
 
     // Record light trail history for robotic hover glow
     sentry.trail.push({ x: sentry.x, y: sentry.y, alpha: 0.65 });
     if (sentry.trail.length > 7) sentry.trail.shift();
     sentry.trail.forEach((t) => { t.alpha *= 0.84; });
 
-    if (dist <= step) {
-      sentry.x = target.x;
-      sentry.y = target.y;
-      sentry.waypointIndex = targetIdx;
+    let remainingStep = sentry.speed * safeDt;
+    let guard = 0;
+    while (remainingStep > 0.00001 && guard < 8) {
+      guard++;
+      const targetIdx = sentry.forward ? sentry.waypointIndex + 1 : sentry.waypointIndex - 1;
+      const target = sentry.waypoints[targetIdx];
+      if (!target) break;
 
-      if (sentry.waypointIndex >= sentry.waypoints.length - 1) {
-        sentry.forward = false;
-      } else if (sentry.waypointIndex <= 0) {
-        sentry.forward = true;
+      const dx = target.x - sentry.x;
+      const dy = target.y - sentry.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist > 0.0001) {
+        sentry.angle = Math.atan2(dy, dx);
       }
-    } else {
-      sentry.x += (dx / dist) * step;
-      sentry.y += (dy / dist) * step;
+
+      if (dist <= remainingStep) {
+        sentry.x = target.x;
+        sentry.y = target.y;
+        sentry.waypointIndex = targetIdx;
+        remainingStep -= dist;
+
+        if (sentry.waypointIndex >= sentry.waypoints.length - 1) {
+          sentry.forward = false;
+        } else if (sentry.waypointIndex <= 0) {
+          sentry.forward = true;
+        }
+      } else {
+        sentry.x += (dx / dist) * remainingStep;
+        sentry.y += (dy / dist) * remainingStep;
+        remainingStep = 0;
+      }
     }
   });
 }

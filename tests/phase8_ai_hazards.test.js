@@ -52,3 +52,22 @@ test("Task 51: getSentryVisionStyle distinguishes patrol, alert, and recovery vi
   assert.notEqual(p.ringColor, a.ringColor);
   assert.notEqual(a.ringColor, r.ringColor);
 });
+
+test("Task 52: Sentry patrol timing carries over leftover step distance accurately across waypoints", () => {
+  game.state.screen = "game";
+  game.loadLevel(0);
+  const s1 = game.state.sentries[0]; // (2,6) -> (2,3) speed 1.25
+  assert.ok(Math.abs(s1.angle - (-Math.PI / 2)) < 0.001);
+
+  // Advance in 10 small steps vs 1 large step (total 2.5s = 3.125 tiles: reaches (2,3) at 3.0 tiles and bounces 0.125 back!)
+  for (let i = 0; i < 10; i++) {
+    game.updateEnemyPatrols(0.25);
+  }
+  const smallStepY = s1.y;
+
+  game.loadLevel(0);
+  game.updateEnemyPatrols(2.5);
+  const largeStepY = game.state.sentries[0].y;
+  assert.ok(Math.abs(smallStepY - largeStepY) < 0.0001);
+  assert.ok(Math.abs(largeStepY - 3.125) < 0.0001);
+});
