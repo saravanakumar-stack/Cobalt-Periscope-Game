@@ -896,6 +896,7 @@ function playLevelTransition(levelDef) {
 }
 
 function hideAllGameplayModals() {
+  if (!dom.modalPause) return;
   dom.modalPause.classList.add("hidden");
   dom.modalComplete.classList.add("hidden");
   dom.modalGameOver.classList.add("hidden");
@@ -921,7 +922,9 @@ function returnToMainMenu() {
 function togglePause(forceState) {
   if (state.ended) return;
   state.paused = typeof forceState === "boolean" ? forceState : !state.paused;
-  dom.modalPause.classList.toggle("hidden", !state.paused);
+  if (dom.modalPause) {
+    dom.modalPause.classList.toggle("hidden", !state.paused);
+  }
 }
 
 function toggleSound() {
@@ -935,9 +938,13 @@ function toggleSound() {
 
 function syncSoundUI() {
   const on = state.progress.soundOn;
-  dom.btnTitleSound.textContent = on ? "SOUND: ON" : "SOUND: OFF";
-  dom.btnTitleSound.setAttribute("aria-pressed", String(on));
-  dom.btnHudSound.textContent = on ? "SFX: ON" : "SFX: OFF";
+  if (dom.btnTitleSound) {
+    dom.btnTitleSound.textContent = on ? "SOUND: ON" : "SOUND: OFF";
+    dom.btnTitleSound.setAttribute("aria-pressed", String(on));
+  }
+  if (dom.btnHudSound) {
+    dom.btnHudSound.textContent = on ? "SFX: ON" : "SFX: OFF";
+  }
 }
 
 function syncSettingsUI() {
@@ -956,6 +963,7 @@ function syncTouchControlsVisibility() {
 }
 
 function updateTitleProgressNote() {
+  if (!dom.titleProgressNote) return;
   const doneCount = Object.keys(state.progress.completed).length;
   dom.titleProgressNote.textContent =
     `Progress saved locally • ${doneCount}/3 Sectors Completed • Highest Unlocked: Level ${state.progress.unlockedLevel}`;
@@ -1019,6 +1027,7 @@ function renderLevelSelectCards() {
 }
 
 function showToast(msg, variant = "info", duration = 2.4) {
+  if (!dom.canvasToast) return;
   dom.canvasToast.textContent = msg;
   dom.canvasToast.className = "canvas-toast";
   if (variant === "warn") dom.canvasToast.classList.add("warn");
@@ -1131,14 +1140,18 @@ function loadLevel(levelIndex) {
   state.fxParticles = [];
   state.floatingTexts = [];
   state.toastTimer = 0;
-  dom.canvasToast.classList.add("hidden");
+  if (dom.canvasToast) {
+    dom.canvasToast.classList.add("hidden");
+  }
 
   // Tutorial banner
-  if (def.tutorialText) {
-    dom.tutorialText.textContent = def.tutorialText;
-    dom.tutorialBanner.classList.remove("hidden");
-  } else {
-    dom.tutorialBanner.classList.add("hidden");
+  if (dom.tutorialBanner && dom.tutorialText) {
+    if (def.tutorialText) {
+      dom.tutorialText.textContent = def.tutorialText;
+      dom.tutorialBanner.classList.remove("hidden");
+    } else {
+      dom.tutorialBanner.classList.add("hidden");
+    }
   }
 
   initAmbientParticles();
@@ -1164,6 +1177,7 @@ function initAmbientParticles() {
 }
 
 function buildTouchPrismButtons() {
+  if (!dom.prismTouchButtons) return;
   dom.prismTouchButtons.innerHTML = "";
   state.periscopes.forEach((node) => {
     const btn = document.createElement("button");
@@ -1280,9 +1294,11 @@ function manageMoveBudget(x, y, tile, isIlluminated) {
       life: 1.05,
       maxLife: 1.05
     });
-    dom.hudMoves.classList.remove("hud-refund-flash");
-    void dom.hudMoves.offsetWidth;
-    dom.hudMoves.classList.add("hud-refund-flash");
+    if (dom.hudMoves) {
+      dom.hudMoves.classList.remove("hud-refund-flash");
+      void dom.hudMoves.offsetWidth;
+      dom.hudMoves.classList.add("hud-refund-flash");
+    }
     showToast("EXACT MATCH! Step cost refunded (+1 Move).", "info", 1.8);
   } else {
     AudioEngine.step();
@@ -1687,7 +1703,7 @@ function completeLevel() {
 
   if (state.currentLevelIndex === LEVELS.length - 1) {
     openVictoryModal();
-  } else {
+  } else if (dom.completeSubtitle && dom.completeStats && dom.modalComplete) {
     dom.completeSubtitle.textContent = `Level ${lvlId} (${state.level.name}) cleared! Level ${lvlId + 1
       } is now unlocked.`;
     dom.completeStats.innerHTML = statsMarkup;
@@ -1696,6 +1712,7 @@ function completeLevel() {
 }
 
 function openVictoryModal() {
+  if (!dom.victoryStats || !dom.modalVictory) return;
   const totalBestMoves = Object.values(state.progress.completed).reduce(
     (sum, item) => sum + (item.bestMovesLeft || 0),
     0
@@ -1712,7 +1729,7 @@ function openVictoryModal() {
 function triggerGameOver(reason) {
   if (state.ended) return;
   state.ended = true;
-  dom.gameoverReason.textContent = reason;
+  if (!dom.gameoverReason || !dom.gameoverStats || !dom.modalGameOver) return;
   dom.gameoverStats.innerHTML = `
     <div class="stat-cell"><span class="k">SECTOR</span><span class="v">${state.level.code}: ${state.level.name}</span></div>
     <div class="stat-cell"><span class="k">MOVES REMAINING</span><span class="v">${state.remainingMoves} / ${state.maxMoves}</span></div>
@@ -1735,7 +1752,7 @@ function restartLevel() {
 // HUD UPDATES (WITH ANIMATED PROGRESS BARS)
 // ----------------------------------------------------------------------------
 function updateHUD() {
-  if (!state.level) return;
+  if (!state.level || !dom.hudLevelName) return;
 
   dom.hudLevelName.textContent = `${state.level.code}: ${state.level.name}`;
   if (dom.hudSectorBar) {
@@ -2901,6 +2918,51 @@ function getMonoFont() {
 }
 
 // ----------------------------------------------------------------------------
-// BOOTSTRAP
+// BOOTSTRAP & NODE.JS TEST EXPORTS
 // ----------------------------------------------------------------------------
-document.addEventListener("DOMContentLoaded", initGame);
+if (typeof document !== "undefined") {
+  document.addEventListener("DOMContentLoaded", initGame);
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {
+    STORAGE_KEY,
+    DIR_VECTORS,
+    TILE_WALL,
+    TILE_CRYSTAL,
+    TILE_FLOOR,
+    TILE_HAZARD,
+    TILE_MATCH,
+    TILE_MIRROR_FWD,
+    TILE_MIRROR_BACK,
+    TILE_START,
+    TILE_EXIT,
+    TILE_RECEPTOR,
+    TILE_PERISCOPE,
+    LEVELS,
+    state,
+    dom,
+    AudioEngine,
+    loadProgress,
+    saveProgress,
+    loadLevel,
+    movePlayer,
+    isTileWalkable,
+    manageMoveBudget,
+    rotatePrism,
+    calculatePeriscopeBeams,
+    traceBeamFromNode,
+    updateEnemyPatrols,
+    checkCollisions,
+    updateMagneticTremors,
+    triggerMagneticTremor,
+    updateLaserDisruptions,
+    completeLevel,
+    triggerGameOver,
+    restartLevel,
+    togglePause,
+    toggleSound,
+    handleKeyDown,
+    updateHUD
+  };
+}
