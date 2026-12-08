@@ -74,3 +74,13 @@ test("Task 73: getPauseSummaryData reflects active sector, budget, elapsed time,
   assert.equal(info.time, "01:03");
   assert.equal(info.audio, "75%");
 });
+
+test("Task 74: Settings modal categorizes Audio, Display & Controls, Accessibility, and Data", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  assert.match(html, /settings-group-label">AUDIO</);
+  assert.match(html, /settings-group-label">DISPLAY &amp; CONTROLS</);
+  assert.match(html, /settings-group-label">ACCESSIBILITY</);
+  assert.match(html, /settings-group-label">DATA MANAGEMENT</);
+});
