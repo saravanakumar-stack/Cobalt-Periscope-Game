@@ -407,6 +407,13 @@ const AudioEngine = {
     this.playTone(baseFreq * 2, baseFreq * 2.25, 0.12, "triangle", 0.045, 0.03);
   },
 
+  receptorActivate() {
+    this.lastCue = "receptorActivate";
+    this.playTone(523.25, 523.25, 0.11, "triangle", 0.095, 0);
+    this.playTone(783.99, 783.99, 0.13, "sine", 0.1, 0.055);
+    this.playTone(1046.5, 1174.66, 0.24, "sine", 0.12, 0.11);
+  },
+
   step() {
     this.playTone(190, 110, 0.055, "triangle", 0.07);
   },
@@ -2760,7 +2767,7 @@ function applyPrismOrientation(node, nextDir, trailSign = 1) {
 
   const newLinkedCount = state.periscopes.filter((p) => p.linked).length;
   if (!prevReceptor && state.receptorPowered) {
-    AudioEngine.linkBeam();
+    AudioEngine.receptorActivate();
     triggerVisualCue("linkBeam", {
       label: "Exit Receptor Energized",
       x: node.x + 0.5,

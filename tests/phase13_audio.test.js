@@ -133,3 +133,28 @@ test("Task 100: AudioEngine.linkBeam scales harmonic pitch by relay chain depth"
     game.state.progress.volume = prevVol;
   }
 });
+
+test("Task 101: AudioEngine.receptorActivate plays distinct 3-note harmonic triad on receptor unlock", () => {
+  const prevWin = globalThis.window;
+  const prevSound = game.state.progress.soundOn;
+  const prevVol = game.state.progress.volume;
+  const harness = createMockAudioHarness();
+  globalThis.window = { AudioContext: harness.MockAudioContext };
+
+  try {
+    game.AudioEngine.ctx = null;
+    game.AudioEngine.resetAvailability();
+    game.state.progress.soundOn = true;
+    game.state.progress.volume = 0.8;
+
+    game.AudioEngine.receptorActivate();
+    assert.equal(game.AudioEngine.lastCue, "receptorActivate");
+    assert.equal(harness.createdOscillators.length, 3);
+    assert.ok(harness.createdOscillators[2].ramps[0].v > harness.createdOscillators[0].ramps[0].v);
+  } finally {
+    game.AudioEngine.ctx = null;
+    globalThis.window = prevWin;
+    game.state.progress.soundOn = prevSound;
+    game.state.progress.volume = prevVol;
+  }
+});
