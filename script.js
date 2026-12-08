@@ -270,6 +270,7 @@ const state = {
   toastTimer: 0,
   lastFocusedElement: null,
   confirmAction: null,
+  confirmCancelAction: null,
   transitionTimeout: null,
   transitionHideTimeout: null,
   transitionToken: 0,
@@ -805,14 +806,21 @@ function bindUIEvents() {
   });
 
   dom.btnSettingReset.addEventListener("click", () => {
-    state.progress.unlockedLevel = 1;
-    state.progress.completed = {};
-    state.progress.stats = { totalAttempts: 0, totalMoves: 0, totalRefunds: 0 };
-    saveProgress();
     AudioEngine.click();
-    renderLevelSelectCards();
-    updateTitleProgressNote();
-    showToast("Saved progress reset. Level 1 unlocked.", "warn");
+    dom.modalSettings.classList.add("hidden");
+    openConfirmDialog({
+      title: "RESET SAVED PROGRESS?",
+      message: "This will lock Levels 2 & 3 and clear all best move, time, star, and telemetry records.",
+      confirmLabel: "RESET ALL",
+      onConfirm: () => {
+        resetAllProgress();
+        openModal(dom.modalSettings);
+        showToast("Saved progress reset. Level 1 unlocked.", "warn");
+      },
+      onCancel: () => {
+        openModal(dom.modalSettings);
+      }
+    });
   });
 
   dom.btnSettingsClose.addEventListener("click", () => {
@@ -880,7 +888,18 @@ function bindUIEvents() {
 
   dom.btnPauseMenu.addEventListener("click", () => {
     AudioEngine.click();
-    returnToMainMenu();
+    if (shouldConfirmRestart()) {
+      dom.modalPause.classList.add("hidden");
+      openConfirmDialog({
+        title: "RETURN TO MAIN MENU?",
+        message: "Abort the active mission? Current run progress will be discarded.",
+        confirmLabel: "MAIN MENU",
+        onConfirm: () => returnToMainMenu(),
+        onCancel: () => openModal(dom.modalPause)
+      });
+    } else {
+      returnToMainMenu();
+    }
   });
 
   // Complete Modal
@@ -951,6 +970,7 @@ function bindUIEvents() {
       AudioEngine.click();
       const cb = state.confirmAction;
       state.confirmAction = null;
+      state.confirmCancelAction = null;
       closeModal(dom.modalConfirm, false);
       if (typeof cb === "function") cb();
     });
@@ -959,8 +979,11 @@ function bindUIEvents() {
   if (dom.btnConfirmCancel) {
     dom.btnConfirmCancel.addEventListener("click", () => {
       AudioEngine.click();
+      const onCancel = state.confirmCancelAction;
       state.confirmAction = null;
+      state.confirmCancelAction = null;
       closeModal(dom.modalConfirm);
+      if (typeof onCancel === "function") onCancel();
     });
   }
 
@@ -1059,8 +1082,11 @@ function handleKeyDown(e) {
   if (isModalOpen(dom.modalConfirm)) {
     if (key === "escape" && !e.repeat) {
       e.preventDefault();
+      const onCancel = state.confirmCancelAction;
       state.confirmAction = null;
+      state.confirmCancelAction = null;
       closeModal(dom.modalConfirm);
+      if (typeof onCancel === "function") onCancel();
     }
     return;
   }
@@ -1371,6 +1397,7 @@ function hideAllGameplayModals() {
   dom.modalVictory.classList.add("hidden");
   if (dom.modalConfirm) dom.modalConfirm.classList.add("hidden");
   state.confirmAction = null;
+  state.confirmCancelAction = null;
   state.lastFocusedElement = null;
 }
 
@@ -3163,12 +3190,21 @@ function triggerGameOver(reason) {
   openModal(dom.modalGameOver);
 }
 
+function resetAllProgress() {
+  state.progress.unlockedLevel = 1;
+  state.progress.completed = {};
+  state.progress.stats = { totalAttempts: 0, totalMoves: 0, totalRefunds: 0 };
+  saveProgress();
+  renderLevelSelectCards();
+  updateTitleProgressNote();
+}
+
 function shouldConfirmRestart() {
   if (!state.level || state.ended) return false;
   return state.movesTaken > 0 || state.prismRotations > 0;
 }
 
-function openConfirmDialog({ title, message, confirmLabel = "CONFIRM", onConfirm }) {
+function openConfirmDialog({ title, message, confirmLabel = "CONFIRM", onConfirm, onCancel = null }) {
   if (!dom.modalConfirm || !dom.confirmTitle || !dom.confirmMessage || !dom.btnConfirmAccept) {
     if (typeof onConfirm === "function") onConfirm();
     return false;
@@ -3177,6 +3213,7 @@ function openConfirmDialog({ title, message, confirmLabel = "CONFIRM", onConfirm
   dom.confirmMessage.textContent = message || "Are you sure you want to proceed?";
   dom.btnConfirmAccept.textContent = confirmLabel;
   state.confirmAction = onConfirm || null;
+  state.confirmCancelAction = onCancel || null;
   openModal(dom.modalConfirm);
   return true;
 }
@@ -5128,6 +5165,7 @@ if (typeof module !== "undefined" && module.exports) {
     triggerGameOverSequence,
     triggerGameOver,
     shouldConfirmRestart,
+    resetAllProgress,
     openConfirmDialog,
     requestRestartWithConfirmation,
     restartLevel,

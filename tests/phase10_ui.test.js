@@ -84,3 +84,20 @@ test("Task 74: Settings modal categorizes Audio, Display & Controls, Accessibili
   assert.match(html, /settings-group-label">ACCESSIBILITY</);
   assert.match(html, /settings-group-label">DATA MANAGEMENT</);
 });
+
+test("Task 75: resetAllProgress clears progression/stats while keeping user preferences", () => {
+  game.state.progress.unlockedLevel = 3;
+  game.state.progress.completed = { 1: { bestMovesLeft: 8, bestStars: 2 } };
+  game.state.progress.stats = { totalAttempts: 5, totalMoves: 42, totalRefunds: 3 };
+  game.state.progress.highContrast = true;
+  game.state.progress.volume = 0.5;
+
+  game.resetAllProgress();
+  assert.equal(game.state.progress.unlockedLevel, 1);
+  assert.deepEqual(game.state.progress.completed, {});
+  assert.equal(game.state.progress.stats.totalMoves, 0);
+  assert.equal(game.state.progress.highContrast, true);
+  assert.equal(game.state.progress.volume, 0.5);
+  game.state.progress.highContrast = false;
+  game.state.progress.volume = 0.8;
+});
