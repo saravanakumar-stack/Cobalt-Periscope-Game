@@ -1,0 +1,172 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const game = require("../script.js");
+
+function resetToTestState(opts = {}) {
+  game.state.screen = "game";
+  game.loadLevel(opts.levelIndex ?? 0);
+}
+
+test("isTileWalkable blocks walls, crystals, mirrors, receptors, periscopes, and out-of-bounds", () => {
+  resetToTestState({ levelIndex: 1 }); // Level 2 has walls, crystals, mirror, receptor, periscopes
+  assert.equal(game.isTileWalkable(-1, 0), false);
+  assert.equal(game.isTileWalkable(0, 0), false); // '#'
+  assert.equal(game.isTileWalkable(1, 1), false); // 'P1'
+  assert.equal(game.isTileWalkable(8, 1), false); // '\'
+  assert.equal(game.isTileWalkable(12, 3), false); // 'R'
+  assert.equal(game.isTileWalkable(2, 4), true); // '.'
+});
+
+test("Player movement updates coordinates and deducts moves only on valid steps", () => {
+  resetToTestState({ levelIndex: 0 });
+  const startX = game.state.player.x;
+  const startY = game.state.player.y;
+  const initialMoves = game.state.remainingMoves;
+
+  // Attempt move LEFT into wall at x=0
+  game.movePlayer(-1, 0);
+  assert.equal(game.state.player.x, startX);
+  assert.equal(game.state.player.y, startY);
+  assert.equal(game.state.remainingMoves, initialMoves);
+
+  // Move RIGHT onto floor
+  game.movePlayer(1, 0);
+  assert.equal(game.state.player.x, startX + 1);
+  assert.equal(game.state.movesTaken, 1);
+  assert.equal(game.state.remainingMoves, initialMoves - 1);
+});
+
+test("Exact-Match (M) pad refunds +1 move once only when illuminated", () => {
+  resetToTestState({ levelIndex: 0 });
+  // In Level 1, P1 is at (1,2). Rotate P1 to RIGHT (dir=1) to light (3,2)='M'
+  game.rotatePrism("P1", 1);
+  assert.ok(game.state.illuminatedTiles.has("3,2"));
+
+  // Move player to (3,2): from (1,4) -> up (1,3) -> right (2,3) -> right (3,3)? (3,3) is '#' in L1!
+  // Path in L1: (1,4)->(2,4)->(2,3)->(2,2)->(3,2)
+  const startMoves = game.state.remainingMoves;
+  game.movePlayer(1, 0); // (2,4)
+  game.movePlayer(0, -1); // (2,3)
+  game.movePlayer(0, -1); // (2,2) lit! (2,2) is '.', not M
+  assert.equal(game.state.remainingMoves, startMoves - 3);
+
+  game.movePlayer(1, 0); // (3,2) is illuminated 'M' -> -1 +1 net 0
+  assert.equal(game.state.refundsEarned, 1);
+  assert.equal(game.state.remainingMoves, startMoves - 3);
+
+  // Stepping off and back onto (3,2) should NOT refund a second time
+  game.movePlayer(-1, 0); // (2,2)
+  game.movePlayer(1, 0); // (3,2) again
+  assert.equal(game.state.refundsEarned, 1);
+  assert.equal(game.state.remainingMoves, startMoves - 5);
+});
+
+test("Entering unstabilized Hazard tile triggers Game Over, while illuminated Hazard is safe", () => {
+  resetToTestState({ levelIndex: 0 });
+  // P1 starts facing UP (0), so (4,2) 'H' is unlit
+  game.state.player.x = 3;
+  game.state.player.y = 2;
+  game.movePlayer(1, 0); // step onto (4,2) 'H' while unlit
+  assert.equal(game.state.ended, true);
+
+  // Reset and illuminate (4,2) by rotating P1 RIGHT
+  resetToTestState({ levelIndex: 0 });
+  game.rotatePrism("P1", 1);
+  assert.ok(game.state.illuminatedTiles.has("4,2"));
+  game.state.player.x = 3;
+  game.state.player.y = 2;
+  game.movePlayer(1, 0);
+  assert.equal(game.state.ended, false);
+  assert.equal(game.state.player.x, 4);
+});
+
+test("Zero remaining moves triggers Game Over unless stepping onto unlocked Exit", () => {
+  resetToTestState({ levelIndex: 0 });
+  // Place player next to Exit (10,5) at (9,5) with 1 move remaining
+  game.state.player.x = 9;
+  game.state.player.y = 5;
+  game.state.remainingMoves = 1;
+  game.movePlayer(1, 0); // (10,5) is Exit, requiresReceptor=false in L1
+  assert.equal(game.state.ended, true);
+  assert.equal(game.state.progress.completed[1]?.bestMovesLeft, 0);
+
+  // Now test running out on a regular floor tile
+  resetToTestState({ levelIndex: 0 });
+  game.state.remainingMoves = 1;
+  game.movePlayer(1, 0); // (2,4) floor
+  assert.equal(game.state.ended, true);
+  assert.equal(game.state.remainingMoves, 0);
+});
+
+test("Level 2 Exit blocks entry until Exit Receptor [R] is energized", () => {
+  resetToTestState({ levelIndex: 1 });
+  game.state.player.x = 13;
+  game.state.player.y = 9;
+  const movesBefore = game.state.remainingMoves;
+
+  game.movePlayer(1, 0); // attempt step onto Exit (14,9) while receptor unpowered
+  assert.equal(game.state.player.x, 13);
+  assert.equal(game.state.remainingMoves, movesBefore);
+  assert.equal(game.state.ended, false);
+
+  // Power receptor manually via beam alignment: P1->RIGHT(1), P2->RIGHT(1), P3->UP(0)
+  game.state.periscopes[0].dir = 1;
+  game.state.periscopes[1].dir = 1;
+  game.state.periscopes[2].dir = 0;
+  game.calculatePeriscopeBeams();
+  assert.equal(game.state.receptorPowered, true);
+
+  game.movePlayer(1, 0);
+  assert.equal(game.state.ended, true);
+  assert.equal(game.state.progress.unlockedLevel, 3);
+});
+
+test("Magnetic tremors warn and shift periscope orientations on Level 2", () => {
+  resetToTestState({ levelIndex: 1 });
+  const initialDirs = game.state.periscopes.map((p) => p.dir);
+  const cfg = game.state.level.tremorConfig;
+
+  // Advance timer into warning window
+  game.updateMagneticTremors(cfg.interval - cfg.warningDuration + 0.1);
+  assert.equal(game.state.tremorWarning, true);
+
+  // Advance past tremor trigger
+  game.updateMagneticTremors(cfg.warningDuration);
+  assert.equal(game.state.tremorCount, 1);
+  assert.equal(game.state.tremorWarning, false);
+  const newDirs = game.state.periscopes.map((p) => p.dir);
+  assert.notDeepEqual(newDirs, initialDirs);
+});
+
+test("Core Surge laser disruptions temporarily drop illumination and restore after duration", () => {
+  resetToTestState({ levelIndex: 2 }); // Level 3
+  game.state.periscopes[0].dir = 1; // Aim P1 RIGHT across corridor
+  game.calculatePeriscopeBeams();
+  const cfg = game.state.level.disruptionConfig;
+  assert.ok(game.state.illuminatedTiles.size > 0);
+
+  // Trigger disruption
+  game.updateLaserDisruptions(cfg.interval + 0.05);
+  assert.equal(game.state.laserDisrupted, true);
+  assert.equal(game.state.illuminatedTiles.size, 0);
+  assert.equal(game.state.receptorPowered, false);
+
+  // Wait out disruption duration
+  game.updateLaserDisruptions(cfg.duration + 0.05);
+  assert.equal(game.state.laserDisrupted, false);
+  assert.ok(game.state.illuminatedTiles.size > 0);
+});
+
+test("Sentry patrol movement and collision detection end game on contact", () => {
+  resetToTestState({ levelIndex: 0 });
+  const sentry = game.state.sentries[0];
+  const startY = sentry.y;
+  game.updateEnemyPatrols(0.5);
+  assert.notEqual(sentry.y, startY);
+
+  // Place player overlapping sentry
+  game.state.player.renderX = sentry.x;
+  game.state.player.renderY = sentry.y;
+  game.checkCollisions(0.016);
+  assert.equal(game.state.ended, true);
+});
