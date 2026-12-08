@@ -3419,23 +3419,8 @@ function renderGame() {
   ctx.save();
   ctx.clearRect(0, 0, w, h);
 
-  // Underground dark navy/black mine cavern lighting
-  const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.45, ts, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
-  bgGrad.addColorStop(0, "#0a1c3c");
-  bgGrad.addColorStop(0.6, "#040d1e");
-  bgGrad.addColorStop(1, "#010308");
-  ctx.fillStyle = bgGrad;
-  ctx.fillRect(0, 0, w, h);
-
-  // Subtle background mine rock strut lines outside board
-  ctx.strokeStyle = "rgba(148, 163, 184, 0.05)";
-  ctx.lineWidth = 1;
-  for (let gx = 0; gx < w; gx += 48) {
-    ctx.beginPath();
-    ctx.moveTo(gx, 0);
-    ctx.lineTo(gx, h);
-    ctx.stroke();
-  }
+  // Underground dark navy/black mine cavern lighting & structural depth
+  renderBackgroundDepth(ctx, w, h, ts);
 
   // Floating underground spores / cobalt particles
   if (!isReducedMotionActive()) {
@@ -3587,6 +3572,40 @@ function renderSentryTracks(ctx, ts) {
   });
 
   ctx.restore();
+}
+
+function renderBackgroundDepth(ctx, w, h, ts) {
+  const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.45, ts, w * 0.5, h * 0.5, Math.max(w, h) * 0.8);
+  bgGrad.addColorStop(0, "#0b2046");
+  bgGrad.addColorStop(0.55, "#040d1e");
+  bgGrad.addColorStop(1, "#010308");
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Distant cavern strata horizontals and support ribs
+  const step = Math.max(36, Math.round(ts * 1.1));
+  ctx.strokeStyle = "rgba(148, 163, 184, 0.045)";
+  ctx.lineWidth = 1;
+  for (let gx = 0; gx < w; gx += step) {
+    ctx.beginPath();
+    ctx.moveTo(gx, 0);
+    ctx.lineTo(gx, h);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = "rgba(56, 189, 248, 0.035)";
+  for (let gy = 0; gy < h; gy += step) {
+    ctx.beginPath();
+    ctx.moveTo(0, gy);
+    ctx.lineTo(w, gy);
+    ctx.stroke();
+  }
+
+  // Subtle deep-cavern corner shadow vignette
+  const edgeShade = ctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.3, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+  edgeShade.addColorStop(0, "rgba(0, 0, 0, 0)");
+  edgeShade.addColorStop(1, "rgba(1, 3, 10, 0.42)");
+  ctx.fillStyle = edgeShade;
+  ctx.fillRect(0, 0, w, h);
 }
 
 function renderConduitDetails(ctx, ts) {
@@ -4843,6 +4862,7 @@ if (typeof module !== "undefined" && module.exports) {
     handleKeyDown,
     navigateBackFromMenuScreen,
     showScreen,
+    renderBackgroundDepth,
     updateHUD
   };
 }
