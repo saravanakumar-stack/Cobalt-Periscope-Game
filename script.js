@@ -952,6 +952,22 @@ function importSettingsJson(rawText) {
   return { ok: true, settings: JSON.parse(exportSettingsJson()).settings };
 }
 
+function exportProgressJson() {
+  const validated = validateSaveData(state.progress);
+  const cleanProgress = validated.normalized || createDefaultProgress();
+  return JSON.stringify(
+    {
+      kind: "cobalt_periscope_save",
+      game: "G0865: Cobalt Periscope",
+      version: SAVE_SCHEMA_VERSION,
+      exportedAt: new Date().toISOString(),
+      progress: cleanProgress
+    },
+    null,
+    2
+  );
+}
+
 // ----------------------------------------------------------------------------
 // 1. GAME INITIALIZATION
 // ----------------------------------------------------------------------------
@@ -5824,6 +5840,7 @@ if (typeof module !== "undefined" && module.exports) {
     migrateSaveData,
     exportSettingsJson,
     importSettingsJson,
+    exportProgressJson,
     HAZARD_GRACE_DURATION,
     DIR_VECTORS,
     TILE_WALL,

@@ -148,3 +148,26 @@ test("Task 113: exportSettingsJson and importSettingsJson round-trip preferences
     globalThis.localStorage = prevStorage;
   }
 });
+
+test("Task 114: exportProgressJson serializes full validated save bundle with sector records and schema version", () => {
+  const prev = JSON.parse(JSON.stringify(game.state.progress));
+  try {
+    game.state.progress = game.createDefaultProgress();
+    game.state.progress.unlockedLevel = 3;
+    game.state.progress.completed = {
+      "1": { bestMovesLeft: 7, bestRefunds: 1, bestTime: 19.2, bestStars: 3 },
+      "2": { bestMovesLeft: 4, bestRefunds: 2, bestTime: 34.5, bestStars: 2 }
+    };
+    game.state.progress.stats = { totalAttempts: 5, totalMoves: 62, totalRefunds: 4 };
+
+    const bundle = JSON.parse(game.exportProgressJson());
+    assert.equal(bundle.kind, "cobalt_periscope_save");
+    assert.equal(bundle.version, game.SAVE_SCHEMA_VERSION);
+    assert.equal(bundle.progress.unlockedLevel, 3);
+    assert.equal(bundle.progress.completed["1"].bestStars, 3);
+    assert.equal(bundle.progress.completed["2"].bestTime, 34.5);
+    assert.equal(bundle.progress.stats.totalRefunds, 4);
+  } finally {
+    game.state.progress = prev;
+  }
+});
