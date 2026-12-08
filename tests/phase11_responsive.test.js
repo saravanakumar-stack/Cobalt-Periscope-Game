@@ -71,3 +71,68 @@ test("Task 87: Safe area support sets viewport-fit=cover and env(safe-area-inset
   assert.match(css, /env\(safe-area-inset-left/);
   assert.match(css, /env\(safe-area-inset-right/);
 });
+
+test("Task 88: Responsive regression suite verifies touch modes, multi-viewport board fit, and DOM controls", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const css = fs.readFileSync(path.join(__dirname, "..", "style.css"), "utf8");
+
+  // 1. Touch mode visibility rules (auto / on / off)
+  const classes = new Set(["auto-visible"]);
+  const origTouch = game.dom.touchControls;
+  const origMode = game.state.progress.touchMode;
+  game.dom.touchControls = {
+    classList: {
+      add: (...c) => c.forEach((x) => classes.add(x)),
+      remove: (...c) => c.forEach((x) => classes.delete(x)),
+      contains: (c) => classes.has(c)
+    }
+  };
+
+  try {
+    game.state.progress.touchMode = "on";
+    game.syncTouchControlsVisibility();
+    assert.equal(classes.has("force-visible"), true);
+    assert.equal(classes.has("auto-visible"), false);
+
+    game.state.progress.touchMode = "auto";
+    game.syncTouchControlsVisibility();
+    assert.equal(classes.has("auto-visible"), true);
+    assert.equal(classes.has("force-visible"), false);
+
+    game.state.progress.touchMode = "off";
+    game.syncTouchControlsVisibility();
+    assert.equal(classes.has("auto-visible"), false);
+    assert.equal(classes.has("force-visible"), false);
+  } finally {
+    game.dom.touchControls = origTouch;
+    game.state.progress.touchMode = origMode;
+  }
+
+  // 2. Canvas layout fits all 3 sectors without clipping or aspect distortion across device viewports
+  const viewports = [
+    { w: 320, h: 420, dpr: 2 },
+    { w: 390, h: 640, dpr: 3 },
+    { w: 667, h: 280, dpr: 2 },
+    { w: 768, h: 900, dpr: 2 },
+    { w: 1440, h: 860, dpr: 1 }
+  ];
+  for (const lvl of game.LEVELS) {
+    const rows = lvl.map.length;
+    const cols = lvl.map[0].length;
+    for (const vp of viewports) {
+      const layout = game.computeCanvasLayout(vp.w, vp.h, cols, rows, vp.dpr);
+      assert.ok(layout.tileSize >= 14, `Expected usable tileSize on ${vp.w}x${vp.h}`);
+      assert.ok(layout.boardOriginX >= 0 && layout.boardOriginY >= 0);
+      assert.ok(layout.boardOriginX + cols * layout.tileSize <= layout.width);
+      assert.ok(layout.boardOriginY + rows * layout.tileSize <= layout.height);
+    }
+  }
+
+  // 3. Touch controls markup and CSS rules match responsive contracts
+  assert.match(html, /id="touch-controls"/);
+  assert.match(html, /id="btn-touch-dir"/);
+  assert.match(html, /id="dpad-up"/);
+  assert.match(html, /id="prism-touch-buttons"/);
+  assert.match(css, /\.touch-controls\.force-visible/);
+  assert.match(css, /\.touch-controls\.auto-visible/);
+});

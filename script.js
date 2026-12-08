@@ -5296,6 +5296,7 @@ if (typeof module !== "undefined" && module.exports) {
     playLevelTransition,
     togglePause,
     toggleTouchRotateDir,
+    syncTouchControlsVisibility,
     autoPauseForBackground,
     handleVisibilityChange,
     handleWindowBlur,
