@@ -54,3 +54,10 @@ test("Task 85: getEffectiveDpr caps mobile DPR at 1.5 and desktop at 2.0", () =>
   assert.equal(game.getEffectiveDpr(1.25, true), 1.25);
   assert.equal(game.getEffectiveDpr(3, false), 2);
 });
+
+test("Task 86: style.css stacks .setting-row vertically and widens .volume-control on mobile", () => {
+  const css = fs.readFileSync(path.join(__dirname, "..", "style.css"), "utf8");
+  const mobileBlock = css.slice(css.indexOf("@media (max-width: 560px)"));
+  assert.match(mobileBlock, /\.setting-row\s*\{[^}]*flex-direction:\s*column/s);
+  assert.match(mobileBlock, /\.volume-control\s*\{[^}]*width:\s*100%/s);
+});
