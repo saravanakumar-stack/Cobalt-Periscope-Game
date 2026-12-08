@@ -19,3 +19,26 @@ test("Task 69: getPrimaryStartLabel reflects fresh, mid-campaign, and completed 
   };
   assert.match(game.getPrimaryStartLabel(), /ALL CLEARED/);
 });
+
+test("Task 70: buildLevelCardModel reflects locked, ready, and cleared sector card states", () => {
+  game.state.progress.unlockedLevel = 2;
+  game.state.progress.completed = {
+    1: { bestMovesLeft: 11, bestTime: 24.5, bestStars: 3 }
+  };
+
+  const m1 = game.buildLevelCardModel(game.LEVELS[0]);
+  const m2 = game.buildLevelCardModel(game.LEVELS[1]);
+  const m3 = game.buildLevelCardModel(game.LEVELS[2]);
+
+  assert.equal(m1.unlocked, true);
+  assert.equal(m1.completed, true);
+  assert.equal(m1.ctaLabel, "REPLAY LEVEL 1");
+  assert.equal(m1.gridLabel, "12×9");
+
+  assert.equal(m2.unlocked, true);
+  assert.equal(m2.completed, false);
+  assert.equal(m2.ctaLabel, "DEPLOY LEVEL 2");
+
+  assert.equal(m3.unlocked, false);
+  assert.equal(m3.ctaLabel, "LOCKED");
+});

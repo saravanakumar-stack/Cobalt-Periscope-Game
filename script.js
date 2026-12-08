@@ -1555,27 +1555,43 @@ function renderAggregateStatsPanel() {
   `;
 }
 
+function buildLevelCardModel(lvl) {
+  const unlocked = lvl.id <= state.progress.unlockedLevel;
+  const record = state.progress.completed[lvl.id] || null;
+  const bestTimeStr = record && typeof record.bestTime === "number"
+    ? ` • Best: ${formatElapsedTime(record.bestTime)}`
+    : "";
+  const bestStarsStr = record && record.bestStars
+    ? ` <span class="stars-display" aria-label="${record.bestStars} of 3 stars">${formatStarRating(record.bestStars)}</span>`
+    : "";
+  const statusLine = record
+    ? `CLEARED • Best Left: ${record.bestMovesLeft} moves${bestTimeStr}${bestStarsStr}`
+    : unlocked
+      ? "READY • Unlocked for deployment"
+      : `LOCKED • Complete Level ${lvl.id - 1} to unlock`;
+  const reflectorCount = lvl.map.join("").match(/[/\\]/g)?.length || 0;
+  const gridLabel = `${lvl.map[0]?.length || 0}×${lvl.map.length}`;
+
+  return {
+    unlocked,
+    completed: Boolean(record),
+    record,
+    statusLine,
+    reflectorCount,
+    gridLabel,
+    ctaLabel: unlocked ? (record ? `REPLAY LEVEL ${lvl.id}` : `DEPLOY LEVEL ${lvl.id}`) : "LOCKED"
+  };
+}
+
 function renderLevelSelectCards() {
   if (!dom.levelCardsGrid) return;
   renderAggregateStatsPanel();
   dom.levelCardsGrid.innerHTML = "";
   LEVELS.forEach((lvl, idx) => {
-    const unlocked = lvl.id <= state.progress.unlockedLevel;
-    const record = state.progress.completed[lvl.id];
+    const model = buildLevelCardModel(lvl);
 
     const card = document.createElement("article");
-    card.className = `level-card ${unlocked ? "unlocked" : "locked"}`;
-
-    const bestStarsStr = record && record.bestStars
-      ? ` <span class="stars-display" aria-label="${record.bestStars} of 3 stars">${formatStarRating(record.bestStars)}</span>`
-      : "";
-    const statusLine = record
-      ? `COMPLETED • Best Left: ${record.bestMovesLeft} moves${bestTimeStr}${bestStarsStr}`
-      : unlocked
-        ? "UNLOCKED • Ready for deployment"
-        : `LOCKED • Complete Level ${lvl.id - 1} to unlock`;
-
-    const reflectorCount = lvl.map.join("").match(/[/\\]/g)?.length || 0;
+    card.className = `level-card ${model.unlocked ? "unlocked" : "locked"} ${model.completed ? "completed" : ""}`.trim();
 
     card.innerHTML = `
       <div>
@@ -1586,8 +1602,9 @@ function renderLevelSelectCards() {
         <h3>${lvl.name}</h3>
         <p>${lvl.description}</p>
         <div class="level-schematic">
-          <span>OPTICS: ${lvl.periscopes.length} NODES</span>
-          <span>MIRRORS: ${reflectorCount}</span>
+          <span>GRID: ${model.gridLabel}</span>
+          <span>OPTICS: ${lvl.periscopes.length}</span>
+          <span>MIRRORS: ${model.reflectorCount}</span>
         </div>
       </div>
       <div>
@@ -1598,15 +1615,15 @@ function renderLevelSelectCards() {
           <span>Surges: <strong>${lvl.disruptionConfig.enabled ? `${lvl.disruptionConfig.interval}s` : "None"}</strong></span>
         </div>
         <div class="level-card-footer" style="margin-top:10px;">
-          <div class="level-status-line ${record ? "done" : ""}">${statusLine}</div>
-          <button class="btn ${unlocked ? "btn-primary btn-glow" : "btn-ghost"}" type="button" ${unlocked ? "" : "disabled"
-      }>${unlocked ? `DEPLOY LEVEL ${lvl.id}` : "LOCKED"}</button>
+          <div class="level-status-line ${model.completed ? "done" : ""}">${model.statusLine}</div>
+          <button class="btn ${model.unlocked ? "btn-primary btn-glow" : "btn-ghost"}" type="button" ${model.unlocked ? "" : "disabled"
+      }>${model.ctaLabel}</button>
         </div>
       </div>
     `;
 
     const deployBtn = card.querySelector("button");
-    if (unlocked) {
+    if (model.unlocked) {
       deployBtn.addEventListener("click", () => {
         AudioEngine.click();
         startLevelFromMenu(idx);
@@ -5020,6 +5037,7 @@ if (typeof module !== "undefined" && module.exports) {
     formatStarRating,
     calculateEfficiencyStars,
     computeAggregateStats,
+    buildLevelCardModel,
     getPrimaryStartLabel,
     formatProgressSummary,
     loadLevel,
