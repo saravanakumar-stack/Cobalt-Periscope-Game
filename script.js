@@ -208,6 +208,7 @@ const state = {
     facing: 1,
     stepGlow: 0
   },
+  stepTrails: [],
 
   periscopes: [],
   beamSegments: [],
@@ -1638,6 +1639,7 @@ function loadLevel(levelIndex) {
 
   state.fxParticles = [];
   state.floatingTexts = [];
+  state.stepTrails = [];
   state.hoverNodeId = null;
   state.toastTimer = 0;
   if (dom.canvasToast) {
@@ -1759,9 +1761,16 @@ function movePlayer(dx, dy) {
     return;
   }
 
+  const prevX = state.player.x;
+  const prevY = state.player.y;
   state.player.x = targetX;
   state.player.y = targetY;
   state.player.stepGlow = 1;
+  state.stepTrails.push({ x: prevX, y: prevY, life: 0.55, maxLife: 0.55 });
+  if (state.stepTrails.length > 4) state.stepTrails.shift();
+  if (!isReducedMotionActive()) {
+    spawnBurst(targetX + 0.5, targetY + 0.5, "#38bdf8", 5, 1.3);
+  }
   state.movesTaken += 1;
   if (!state.progress.stats) {
     state.progress.stats = { totalAttempts: 0, totalMoves: 0, totalRefunds: 0 };
@@ -2792,6 +2801,11 @@ function updateGame(dt) {
   state.player.renderX += (state.player.x - state.player.renderX) * lerpRate;
   state.player.renderY += (state.player.y - state.player.renderY) * lerpRate;
   state.player.stepGlow = Math.max(0, state.player.stepGlow - dt * 3);
+
+  for (let i = state.stepTrails.length - 1; i >= 0; i--) {
+    state.stepTrails[i].life -= dt;
+    if (state.stepTrails[i].life <= 0) state.stepTrails.splice(i, 1);
+  }
 
   // Smooth prism stalk rotation & motion trail decay
   stepPrismAnimations(dt);
@@ -3962,6 +3976,20 @@ function getHazardGraceRatio() {
 }
 
 function renderPlayer(ctx, ts) {
+  // Subtle fading step trails on recently exited tiles
+  if (!isReducedMotionActive() && state.stepTrails.length > 0) {
+    state.stepTrails.forEach((tr) => {
+      const ratio = Math.max(0, tr.life / tr.maxLife);
+      ctx.save();
+      ctx.strokeStyle = `rgba(56, 189, 248, ${ratio * 0.42})`;
+      ctx.lineWidth = Math.max(1.4, ts * 0.045);
+      ctx.beginPath();
+      ctx.arc((tr.x + 0.5) * ts, (tr.y + 0.5) * ts, ts * (0.14 + (1 - ratio) * 0.14), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    });
+  }
+
   const cx = (state.player.renderX + 0.5) * ts;
   const cy = (state.player.renderY + 0.5) * ts;
   const r = ts * 0.33;
