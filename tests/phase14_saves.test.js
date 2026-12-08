@@ -1,5 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const game = require("../script.js");
 
 test("Task 109: Save data versioning migrates legacy v1 payloads cleanly to schema v2", () => {
@@ -201,6 +203,41 @@ test("Task 115: importProgressJson validates, upgrades v1 saves, and leaves stat
     assert.equal(game.importProgressJson("{invalid").ok, false);
     assert.equal(game.state.progress.unlockedLevel, 3);
   } finally {
+    globalThis.localStorage = prevStorage;
+    game.state.progress = prev;
+  }
+});
+
+test("Task 116: Save import validation UI exists in index.html and handleSaveImportInput surfaces clear status", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  assert.match(html, /id="btn-setting-transfer"/);
+  assert.match(html, /id="modal-save-transfer"[^>]*role="dialog"/);
+  assert.match(html, /id="save-transfer-textarea"/);
+  assert.match(html, /id="save-transfer-feedback"[^>]*role="status"/);
+
+  const prevStorage = globalThis.localStorage;
+  const prev = JSON.parse(JSON.stringify(game.state.progress));
+  const origFeedback = game.dom.saveTransferFeedback;
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v))
+  };
+
+  try {
+    const fb = { className: "", textContent: "" };
+    game.dom.saveTransferFeedback = fb;
+    const errRes = game.handleSaveImportInput("not json");
+    assert.equal(errRes.ok, false);
+    assert.equal(fb.className.includes("err"), true);
+    assert.ok(fb.textContent.length > 0);
+
+    const validJson = game.exportProgressJson();
+    const okRes = game.handleSaveImportInput(validJson);
+    assert.equal(okRes.ok, true);
+    assert.equal(fb.className.includes("ok"), true);
+  } finally {
+    game.dom.saveTransferFeedback = origFeedback;
     globalThis.localStorage = prevStorage;
     game.state.progress = prev;
   }

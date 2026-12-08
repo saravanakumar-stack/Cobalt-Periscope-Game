@@ -412,6 +412,15 @@
           </div>
 
           <div class="settings-group-label">DATA MANAGEMENT</div>
+          <div class="setting-row">
+            <div>
+              <strong>Save Backup &amp; Restore</strong>
+              <p>Export or import campaign progress and preferences as JSON</p>
+            </div>
+            <button id="btn-setting-transfer" class="btn btn-secondary" type="button"
+              aria-label="Open save backup and restore dialog">BACKUP</button>
+          </div>
+
           <div class="setting-row danger-row">
             <div>
               <strong>Reset Saved Progress</strong>
@@ -554,6 +563,32 @@
         <div id="shortcuts-list" class="settings-list" role="list"></div>
         <div class="modal-actions">
           <button id="btn-shortcuts-close" class="btn btn-primary btn-glow" type="button">CLOSE</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Save Backup & Restore Modal -->
+    <div id="modal-save-transfer" class="modal-backdrop hidden" role="dialog" aria-modal="true"
+      aria-labelledby="save-transfer-title" aria-describedby="save-transfer-desc">
+      <div class="modal-card panel tech-frame">
+        <span class="corner tl" aria-hidden="true"></span>
+        <span class="corner tr" aria-hidden="true"></span>
+        <span class="corner bl" aria-hidden="true"></span>
+        <span class="corner br" aria-hidden="true"></span>
+
+        <div class="sector-badge"><span class="badge-pulse"></span>DATA ARCHIVE</div>
+        <h2 id="save-transfer-title">SAVE BACKUP &amp; RESTORE</h2>
+        <p id="save-transfer-desc" class="modal-desc">
+          Copy your exported save JSON for safekeeping, or paste a backup below to restore.
+        </p>
+        <textarea id="save-transfer-textarea" class="save-transfer-textarea" rows="7"
+          aria-label="Save backup JSON data" placeholder="Paste Cobalt Periscope save JSON here..."></textarea>
+        <div id="save-transfer-feedback" class="save-transfer-feedback" role="status" aria-live="polite"></div>
+        <div class="modal-actions">
+          <button id="btn-save-export" class="btn btn-secondary" type="button">EXPORT JSON</button>
+          <button id="btn-save-copy" class="btn btn-ghost" type="button">COPY JSON</button>
+          <button id="btn-save-import" class="btn btn-primary btn-glow" type="button">IMPORT SAVE</button>
+          <button id="btn-save-transfer-close" class="btn btn-ghost" type="button">BACK</button>
         </div>
       </div>
     </div>

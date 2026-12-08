@@ -1624,6 +1624,38 @@ kbd {
   color: var(--cobalt-bright);
 }
 
+.save-transfer-textarea {
+  width: 100%;
+  min-height: 132px;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.36);
+  background: rgba(3, 9, 22, 0.94);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  resize: vertical;
+  user-select: text;
+}
+
+.save-transfer-feedback {
+  min-height: 20px;
+  margin-bottom: 12px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.save-transfer-feedback.ok {
+  color: var(--safe-emerald);
+}
+
+.save-transfer-feedback.err {
+  color: var(--danger);
+}
+
 /* ==================== RESPONSIVE BREAKPOINTS ==================== */
 @media (prefers-reduced-motion: reduce) {
   .btn-glow,

@@ -604,6 +604,7 @@ function cacheDom() {
   dom.btnSettingReducedMotion = document.getElementById("btn-setting-reduced-motion");
   dom.btnSettingHighContrast = document.getElementById("btn-setting-high-contrast");
   dom.btnSettingControls = document.getElementById("btn-setting-controls");
+  dom.btnSettingTransfer = document.getElementById("btn-setting-transfer");
   dom.btnSettingReset = document.getElementById("btn-setting-reset");
   dom.btnSettingsClose = document.getElementById("btn-settings-close");
 
@@ -645,6 +646,14 @@ function cacheDom() {
   dom.modalShortcuts = document.getElementById("modal-shortcuts");
   dom.shortcutsList = document.getElementById("shortcuts-list");
   dom.btnShortcutsClose = document.getElementById("btn-shortcuts-close");
+
+  dom.modalSaveTransfer = document.getElementById("modal-save-transfer");
+  dom.saveTransferTextarea = document.getElementById("save-transfer-textarea");
+  dom.saveTransferFeedback = document.getElementById("save-transfer-feedback");
+  dom.btnSaveExport = document.getElementById("btn-save-export");
+  dom.btnSaveCopy = document.getElementById("btn-save-copy");
+  dom.btnSaveImport = document.getElementById("btn-save-import");
+  dom.btnSaveTransferClose = document.getElementById("btn-save-transfer-close");
 }
 
 // ----------------------------------------------------------------------------
@@ -1216,6 +1225,21 @@ function bindUIEvents() {
     resizeCanvas();
   });
 
+  if (dom.btnSettingTransfer) {
+    dom.btnSettingTransfer.addEventListener("click", () => {
+      AudioEngine.click();
+      dom.modalSettings.classList.add("hidden");
+      if (dom.saveTransferTextarea) {
+        dom.saveTransferTextarea.value = exportProgressJson();
+      }
+      if (dom.saveTransferFeedback) {
+        dom.saveTransferFeedback.className = "save-transfer-feedback";
+        dom.saveTransferFeedback.textContent = "Current save exported below.";
+      }
+      openModal(dom.modalSaveTransfer);
+    });
+  }
+
   dom.btnSettingReset.addEventListener("click", () => {
     AudioEngine.click();
     dom.modalSettings.classList.add("hidden");
@@ -1456,6 +1480,60 @@ function bindUIEvents() {
     });
   }
 
+  if (dom.btnSaveExport) {
+    dom.btnSaveExport.addEventListener("click", () => {
+      AudioEngine.click();
+      if (dom.saveTransferTextarea) {
+        dom.saveTransferTextarea.value = exportProgressJson();
+      }
+      if (dom.saveTransferFeedback) {
+        dom.saveTransferFeedback.className = "save-transfer-feedback ok";
+        dom.saveTransferFeedback.textContent = "Exported current progress as JSON.";
+      }
+    });
+  }
+
+  if (dom.btnSaveCopy) {
+    dom.btnSaveCopy.addEventListener("click", () => {
+      AudioEngine.click();
+      const text = dom.saveTransferTextarea ? dom.saveTransferTextarea.value : exportProgressJson();
+      if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        navigator.clipboard.writeText(text).then(
+          () => {
+            if (dom.saveTransferFeedback) {
+              dom.saveTransferFeedback.className = "save-transfer-feedback ok";
+              dom.saveTransferFeedback.textContent = "Save JSON copied to clipboard.";
+            }
+          },
+          () => {
+            if (dom.saveTransferFeedback) {
+              dom.saveTransferFeedback.className = "save-transfer-feedback";
+              dom.saveTransferFeedback.textContent = "Select and copy JSON manually from box.";
+            }
+          }
+        );
+      } else if (dom.saveTransferFeedback) {
+        dom.saveTransferFeedback.className = "save-transfer-feedback";
+        dom.saveTransferFeedback.textContent = "Select and copy JSON manually from box.";
+      }
+    });
+  }
+
+  if (dom.btnSaveImport) {
+    dom.btnSaveImport.addEventListener("click", () => {
+      AudioEngine.click();
+      handleSaveImportInput(dom.saveTransferTextarea ? dom.saveTransferTextarea.value : "");
+    });
+  }
+
+  if (dom.btnSaveTransferClose) {
+    dom.btnSaveTransferClose.addEventListener("click", () => {
+      AudioEngine.click();
+      closeModal(dom.modalSaveTransfer);
+      openModal(dom.modalSettings);
+    });
+  }
+
   if (dom.btnTouchDir) {
     dom.btnTouchDir.addEventListener("click", () => {
       AudioEngine.click();
@@ -1476,7 +1554,8 @@ function isAnyModalOpen() {
     isModalOpen(dom.modalGameOver) ||
     isModalOpen(dom.modalVictory) ||
     isModalOpen(dom.modalConfirm) ||
-    isModalOpen(dom.modalShortcuts)
+    isModalOpen(dom.modalShortcuts) ||
+    isModalOpen(dom.modalSaveTransfer)
   );
 }
 
@@ -1543,6 +1622,15 @@ function handleKeyDown(e) {
         renderPauseSummary();
         openModal(dom.modalPause);
       }
+    }
+    return;
+  }
+
+  if (isModalOpen(dom.modalSaveTransfer)) {
+    if (key === "escape" && !e.repeat) {
+      e.preventDefault();
+      closeModal(dom.modalSaveTransfer);
+      openModal(dom.modalSettings);
     }
     return;
   }
@@ -1822,9 +1910,21 @@ function getActiveModal() {
     dom.modalGameOver,
     dom.modalVictory,
     dom.modalConfirm,
-    dom.modalShortcuts
+    dom.modalShortcuts,
+    dom.modalSaveTransfer
   ];
   return modals.find((m) => isModalOpen(m)) || null;
+}
+
+function handleSaveImportInput(rawText) {
+  const result = importProgressJson(rawText);
+  if (dom.saveTransferFeedback) {
+    dom.saveTransferFeedback.className = `save-transfer-feedback ${result.ok ? "ok" : "err"}`;
+    dom.saveTransferFeedback.textContent = result.ok
+      ? "Save imported and verified!"
+      : result.error || "Import failed.";
+  }
+  return result;
 }
 
 function getKeyboardShortcutList() {
@@ -2532,6 +2632,60 @@ function toggleTouchRotateDir() {
     dom.btnShortcutsClose.addEventListener("click", () => {
       AudioEngine.click();
       toggleShortcutsModal(false);
+    });
+  }
+
+  if (dom.btnSaveExport) {
+    dom.btnSaveExport.addEventListener("click", () => {
+      AudioEngine.click();
+      if (dom.saveTransferTextarea) {
+        dom.saveTransferTextarea.value = exportProgressJson();
+      }
+      if (dom.saveTransferFeedback) {
+        dom.saveTransferFeedback.className = "save-transfer-feedback ok";
+        dom.saveTransferFeedback.textContent = "Exported current progress as JSON.";
+      }
+    });
+  }
+
+  if (dom.btnSaveCopy) {
+    dom.btnSaveCopy.addEventListener("click", () => {
+      AudioEngine.click();
+      const text = dom.saveTransferTextarea ? dom.saveTransferTextarea.value : exportProgressJson();
+      if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        navigator.clipboard.writeText(text).then(
+          () => {
+            if (dom.saveTransferFeedback) {
+              dom.saveTransferFeedback.className = "save-transfer-feedback ok";
+              dom.saveTransferFeedback.textContent = "Save JSON copied to clipboard.";
+            }
+          },
+          () => {
+            if (dom.saveTransferFeedback) {
+              dom.saveTransferFeedback.className = "save-transfer-feedback";
+              dom.saveTransferFeedback.textContent = "Select and copy JSON manually from box.";
+            }
+          }
+        );
+      } else if (dom.saveTransferFeedback) {
+        dom.saveTransferFeedback.className = "save-transfer-feedback";
+        dom.saveTransferFeedback.textContent = "Select and copy JSON manually from box.";
+      }
+    });
+  }
+
+  if (dom.btnSaveImport) {
+    dom.btnSaveImport.addEventListener("click", () => {
+      AudioEngine.click();
+      handleSaveImportInput(dom.saveTransferTextarea ? dom.saveTransferTextarea.value : "");
+    });
+  }
+
+  if (dom.btnSaveTransferClose) {
+    dom.btnSaveTransferClose.addEventListener("click", () => {
+      AudioEngine.click();
+      closeModal(dom.modalSaveTransfer);
+      openModal(dom.modalSettings);
     });
   }
 
@@ -5891,6 +6045,7 @@ if (typeof module !== "undefined" && module.exports) {
     importSettingsJson,
     exportProgressJson,
     importProgressJson,
+    handleSaveImportInput,
     HAZARD_GRACE_DURATION,
     DIR_VECTORS,
     TILE_WALL,
