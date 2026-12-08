@@ -161,3 +161,22 @@ test("Task 67: triggerVictorySequence spawns celebratory bursts and floating ban
   assert.equal(game.state.fxParticles.length, 0);
   game.state.progress.reducedMotion = false;
 });
+
+test("Task 68: triggerGameOverSequence sets damageFlash, spawns SIGNAL LOST text, and respects reducedMotion", () => {
+  game.state.screen = "game";
+  game.loadLevel(0);
+  game.state.fxParticles = [];
+  game.state.floatingTexts = [];
+  game.state.progress.reducedMotion = false;
+
+  game.triggerGameOverSequence();
+  assert.equal(game.state.damageFlash, 1);
+  assert.ok(game.state.fxParticles.length > 0);
+  assert.equal(game.state.floatingTexts[0].text, "SIGNAL LOST");
+
+  game.state.fxParticles = [];
+  game.state.progress.reducedMotion = true;
+  game.triggerGameOverSequence();
+  assert.equal(game.state.fxParticles.length, 0);
+  game.state.progress.reducedMotion = false;
+});

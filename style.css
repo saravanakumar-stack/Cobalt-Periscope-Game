@@ -1316,6 +1316,30 @@ body {
   border-color: rgba(255, 59, 92, 0.68);
 }
 
+.gameover-shake {
+  animation: gameOverSignalLoss 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+@keyframes gameOverSignalLoss {
+  0% {
+    opacity: 0;
+    transform: translateX(-8px) scale(0.96);
+  }
+  25% {
+    opacity: 1;
+    transform: translateX(6px) scale(1);
+  }
+  50% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(2px);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
 .victory-border {
   border-color: rgba(0, 208, 255, 0.85);
 }
@@ -1467,7 +1491,9 @@ body.reduced-motion .modal-holo-icon.victory {
 
 body.reduced-motion .screen.active,
 body.reduced-motion .modal-card,
-body.reduced-motion .hud-refund-flash {
+body.reduced-motion .hud-refund-flash,
+body.reduced-motion .victory-celebrate,
+body.reduced-motion .gameover-shake {
   animation: none !important;
 }
 

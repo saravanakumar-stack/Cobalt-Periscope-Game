@@ -3046,13 +3046,28 @@ function openVictoryModal() {
   openModal(dom.modalVictory);
 }
 
+function triggerGameOverSequence() {
+  state.damageFlash = 1.0;
+  if (!isReducedMotionActive()) {
+    if (state.progress.shakeOn) {
+      state.shakeIntensity = Math.max(state.shakeIntensity, 7.0);
+    }
+    spawnBurst(state.player.x + 0.5, state.player.y + 0.5, "#ff3b5c", 18, 3.2);
+  }
+  state.floatingTexts.push({
+    x: state.player.x + 0.5,
+    y: state.player.y + 0.1,
+    text: "SIGNAL LOST",
+    color: "#ff5c7a",
+    life: 1.2,
+    maxLife: 1.2
+  });
+}
+
 function triggerGameOver(reason) {
   if (state.ended) return;
   state.ended = true;
-  state.damageFlash = 1.0;
-  if (!isReducedMotionActive() && state.progress.shakeOn) {
-    state.shakeIntensity = Math.max(state.shakeIntensity, 7.0);
-  }
+  triggerGameOverSequence();
   if (!dom.gameoverReason || !dom.gameoverStats || !dom.modalGameOver) return;
   dom.gameoverStats.innerHTML = `
     <div class="stat-cell"><span class="k">SECTOR</span><span class="v">${state.level.code}: ${state.level.name}</span></div>
@@ -3064,6 +3079,12 @@ function triggerGameOver(reason) {
   if (dom.btnGameOverCheckpoint) {
     const hasCp = Boolean(state.checkpoint && state.level && state.checkpoint.levelId === state.level.id);
     dom.btnGameOverCheckpoint.classList.toggle("hidden", !hasCp);
+  }
+  const gCard = dom.modalGameOver.querySelector(".modal-card");
+  if (gCard && !isReducedMotionActive()) {
+    gCard.classList.remove("gameover-shake");
+    void gCard.offsetWidth;
+    gCard.classList.add("gameover-shake");
   }
   openModal(dom.modalGameOver);
 }
@@ -5028,6 +5049,7 @@ if (typeof module !== "undefined" && module.exports) {
     updateLaserDisruptions,
     completeLevel,
     triggerVictorySequence,
+    triggerGameOverSequence,
     triggerGameOver,
     shouldConfirmRestart,
     openConfirmDialog,
