@@ -733,6 +733,8 @@ function bindUIEvents() {
 
   // Keyboard Controls
   window.addEventListener("keydown", handleKeyDown);
+  document.addEventListener("visibilitychange", handleVisibilityChange);
+  window.addEventListener("blur", handleWindowBlur);
 
   // Canvas Click / Touch / Hover for Prism Rotation
   dom.canvas.addEventListener("pointerdown", handleCanvasPointerDown);
@@ -985,9 +987,32 @@ function returnToMainMenu() {
   showScreen("title");
 }
 
+function autoPauseForBackground() {
+  if (state.screen === "game" && !state.paused && !state.ended) {
+    togglePause(true);
+    showToast("Mission auto-paused while window inactive.", "warn", 2.0);
+  }
+}
+
+function handleVisibilityChange() {
+  if (typeof document === "undefined") return;
+  if (document.hidden) {
+    autoPauseForBackground();
+  } else {
+    lastFrameTime = performance.now();
+  }
+}
+
+function handleWindowBlur() {
+  autoPauseForBackground();
+}
+
 function togglePause(forceState) {
   if (state.ended) return;
   state.paused = typeof forceState === "boolean" ? forceState : !state.paused;
+  if (!state.paused && typeof performance !== "undefined") {
+    lastFrameTime = performance.now();
+  }
   if (dom.modalPause) {
     dom.modalPause.classList.toggle("hidden", !state.paused);
   }
@@ -3050,6 +3075,9 @@ if (typeof module !== "undefined" && module.exports) {
     clearLevelTransition,
     playLevelTransition,
     togglePause,
+    autoPauseForBackground,
+    handleVisibilityChange,
+    handleWindowBlur,
     toggleSound,
     isAnyModalOpen,
     handleKeyDown,

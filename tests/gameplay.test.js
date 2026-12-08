@@ -242,3 +242,21 @@ test("handleKeyDown ignores modifier combos, key repeat toggles, and restarts be
   assert.equal(game.state.ended, true);
   assert.equal(game.state.player.x, xAfterMove);
 });
+
+test("handleWindowBlur auto-pauses active gameplay without restarting", () => {
+  resetToTestState({ levelIndex: 0 });
+  game.movePlayer(1, 0);
+  const posX = game.state.player.x;
+  assert.equal(game.state.paused, false);
+
+  game.handleWindowBlur();
+  assert.equal(game.state.paused, true);
+  assert.equal(game.state.player.x, posX);
+  assert.equal(game.state.ended, false);
+
+  // Should not pause on title screen or when already ended
+  game.state.paused = false;
+  game.state.screen = "title";
+  game.handleWindowBlur();
+  assert.equal(game.state.paused, false);
+});
