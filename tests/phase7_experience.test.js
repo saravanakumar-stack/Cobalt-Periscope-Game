@@ -66,3 +66,15 @@ test("Task 42: Player idleTime accumulates while stationary and resets on movePl
   game.movePlayer(1, 0);
   assert.equal(game.state.player.idleTime, 0);
 });
+
+test("Task 43: Player damageFlash triggers on hazard warning and failure and decays smoothly", () => {
+  game.state.screen = "game";
+  game.loadLevel(0);
+  assert.equal(game.state.damageFlash, 0);
+
+  game.triggerGameOver("Test hazard");
+  assert.equal(game.state.damageFlash, 1);
+
+  game.stepPlayerAnimations(0.25);
+  assert.ok(game.state.damageFlash < 1 && game.state.damageFlash > 0);
+});

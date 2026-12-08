@@ -214,6 +214,7 @@ const state = {
   stepTrails: [],
   blockedBump: null,
   bumpToastCooldown: 0,
+  damageFlash: 0,
 
   periscopes: [],
   beamSegments: [],
@@ -1650,6 +1651,7 @@ function loadLevel(levelIndex) {
   state.stepTrails = [];
   state.blockedBump = null;
   state.bumpToastCooldown = 0;
+  state.damageFlash = 0;
   state.hoverNodeId = null;
   state.toastTimer = 0;
   if (dom.canvasToast) {
@@ -2417,6 +2419,7 @@ function checkCollisions(dt) {
   }
 
   if (state.hazardGraceActive) {
+    state.damageFlash = Math.max(state.damageFlash, 0.38);
     state.hazardGraceTimer -= dt;
     if (Math.random() < 0.4) {
       spawnBurst(state.player.x + 0.5, state.player.y + 0.5, "#ff5c7a", 1, 1.6);
@@ -2624,6 +2627,10 @@ function openVictoryModal() {
 function triggerGameOver(reason) {
   if (state.ended) return;
   state.ended = true;
+  state.damageFlash = 1.0;
+  if (!isReducedMotionActive() && state.progress.shakeOn) {
+    state.shakeIntensity = Math.max(state.shakeIntensity, 7.0);
+  }
   if (!dom.gameoverReason || !dom.gameoverStats || !dom.modalGameOver) return;
   dom.gameoverStats.innerHTML = `
     <div class="stat-cell"><span class="k">SECTOR</span><span class="v">${state.level.code}: ${state.level.name}</span></div>
@@ -2843,6 +2850,10 @@ function stepPlayerAnimations(dt) {
   while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
   while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
   state.player.visualFacing = (state.player.visualFacing || 0) + angleDiff * (reduced ? 1 : Math.min(1, safeDt * 22));
+
+  if (state.damageFlash > 0) {
+    state.damageFlash = Math.max(0, state.damageFlash - safeDt * 1.8);
+  }
 }
 
 function updateGame(dt) {
@@ -3108,6 +3119,17 @@ function renderGame() {
   if (state.laserDisrupted) {
     ctx.save();
     ctx.fillStyle = `rgba(255, 176, 32, ${0.06 + Math.sin(state.time * 24) * 0.04})`;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
+
+  if (state.damageFlash > 0) {
+    ctx.save();
+    const dmgAlpha = Math.min(0.45, state.damageFlash * 0.42);
+    const dmgGrad = ctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.25, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+    dmgGrad.addColorStop(0, "rgba(255, 59, 92, 0)");
+    dmgGrad.addColorStop(1, `rgba(255, 59, 92, ${dmgAlpha})`);
+    ctx.fillStyle = dmgGrad;
     ctx.fillRect(0, 0, w, h);
     ctx.restore();
   }
