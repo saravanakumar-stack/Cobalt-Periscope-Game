@@ -292,3 +292,25 @@ test("AudioEngine handles missing or failing AudioContext and mute state gracefu
     game.state.progress.soundOn = prevSound;
   }
 });
+
+test("getHazardGraceRatio tracks remaining hazard grace countdown smoothly", () => {
+  resetToTestState({ levelIndex: 0 });
+  game.rotatePrism("P1", 1); // Illuminate (4,2) 'H'
+  game.state.player.x = 3;
+  game.state.player.y = 2;
+  game.movePlayer(1, 0); // Step onto lit (4,2)
+  assert.equal(game.getHazardGraceRatio(), 0);
+
+  // Rotate P1 away so hazard corridor under player loses beam
+  game.rotatePrism("P1", 1);
+  assert.equal(game.state.hazardGraceActive, true);
+  assert.equal(game.getHazardGraceRatio(), 1);
+
+  game.checkCollisions(game.HAZARD_GRACE_DURATION / 2);
+  assert.ok(Math.abs(game.getHazardGraceRatio() - 0.5) < 0.02);
+
+  // Re-align beam restores safety immediately
+  game.rotatePrism("P1", -1);
+  assert.equal(game.state.hazardGraceActive, false);
+  assert.equal(game.getHazardGraceRatio(), 0);
+});

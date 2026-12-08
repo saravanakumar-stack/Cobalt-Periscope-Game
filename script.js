@@ -9,6 +9,7 @@
 // CONSTANTS & DIRECTION HELPERS
 // ----------------------------------------------------------------------------
 const STORAGE_KEY = "cobalt_periscope_g0865_save_v1";
+const HAZARD_GRACE_DURATION = 2.6;
 
 const DIR_VECTORS = [
   { dx: 0, dy: -1, name: "UP", arrow: "↑" },    // 0: North
@@ -1539,10 +1540,10 @@ function calculatePeriscopeBeams() {
   if (playerTile === TILE_HAZARD && !playerTileSafe) {
     if (!state.hazardGraceActive) {
       state.hazardGraceActive = true;
-      state.hazardGraceTimer = 2.6;
+      state.hazardGraceTimer = HAZARD_GRACE_DURATION;
       showToast("BEAM LOST! Re-align prism or step off corridor!", "danger", 2.4);
     } else if (state.tremorFlashTimer > 1.5) {
-      state.hazardGraceTimer = Math.max(state.hazardGraceTimer, 2.4);
+      state.hazardGraceTimer = Math.max(state.hazardGraceTimer, HAZARD_GRACE_DURATION - 0.2);
     }
   } else {
     state.hazardGraceActive = false;
@@ -3151,6 +3152,11 @@ function renderSentry(ctx, sentry, ts) {
   ctx.restore();
 }
 
+function getHazardGraceRatio() {
+  if (!state.hazardGraceActive || state.hazardGraceTimer <= 0) return 0;
+  return Math.max(0, Math.min(1, state.hazardGraceTimer / HAZARD_GRACE_DURATION));
+}
+
 function renderPlayer(ctx, ts) {
   const cx = (state.player.renderX + 0.5) * ts;
   const cy = (state.player.renderY + 0.5) * ts;
@@ -3198,6 +3204,41 @@ function renderPlayer(ctx, ts) {
   ctx.arc(vx, vy, r * 0.27, 0, Math.PI * 2);
   ctx.fill();
 
+  // Hazard grace countdown ring when standing on unstabilized hazard
+  if (state.hazardGraceActive && state.hazardGraceTimer > 0) {
+    const ratio = getHazardGraceRatio();
+    const ringRadius = r * 1.48;
+    const ringColor = state.hazardGraceTimer <= 1.0 ? "#ff3b5c" : "#ffb020";
+
+    ctx.strokeStyle = "rgba(255, 59, 92, 0.28)";
+    ctx.lineWidth = Math.max(2.5, ts * 0.075);
+    ctx.beginPath();
+    ctx.arc(cx, cy, ringRadius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = ringColor;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(
+      cx,
+      cy,
+      ringRadius,
+      -Math.PI / 2,
+      -Math.PI / 2 + Math.PI * 2 * ratio
+    );
+    ctx.stroke();
+
+    ctx.fillStyle = "#ffe4e9";
+    ctx.strokeStyle = "#020816";
+    ctx.lineWidth = 3;
+    ctx.font = `900 ${Math.max(8, Math.floor(ts * 0.22))}px ${getMonoFont()}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    const label = `${state.hazardGraceTimer.toFixed(1)}s`;
+    ctx.strokeText(label, cx, cy - ringRadius - 2);
+    ctx.fillText(label, cx, cy - ringRadius - 2);
+  }
+
   ctx.restore();
 }
 
@@ -3242,6 +3283,7 @@ if (typeof document !== "undefined") {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     STORAGE_KEY,
+    HAZARD_GRACE_DURATION,
     DIR_VECTORS,
     TILE_WALL,
     TILE_CRYSTAL,
@@ -3273,6 +3315,7 @@ if (typeof module !== "undefined" && module.exports) {
     computePreviewBeamSegments,
     updateEnemyPatrols,
     checkCollisions,
+    getHazardGraceRatio,
     updateMagneticTremors,
     triggerMagneticTremor,
     updateLaserDisruptions,
