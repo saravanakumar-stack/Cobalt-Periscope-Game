@@ -60,3 +60,17 @@ test("Task 72: Controls reference panel documents keyboard and touch actions", (
   assert.match(html, /Backspace/);
   assert.match(html, /On-Screen D-Pad/);
 });
+
+test("Task 73: getPauseSummaryData reflects active sector, budget, elapsed time, and audio state", () => {
+  game.state.screen = "game";
+  game.loadLevel(1);
+  game.state.elapsedTime = 63;
+  game.state.progress.soundOn = true;
+  game.state.progress.volume = 0.75;
+
+  const info = game.getPauseSummaryData();
+  assert.equal(info.sector, "LVL 2: MAGNETIC MINE");
+  assert.equal(info.moves, "18 / 18");
+  assert.equal(info.time, "01:03");
+  assert.equal(info.audio, "75%");
+});

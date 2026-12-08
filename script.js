@@ -516,8 +516,10 @@ function cacheDom() {
   dom.btnSettingsClose = document.getElementById("btn-settings-close");
 
   dom.modalPause = document.getElementById("modal-pause");
+  dom.pauseMissionSummary = document.getElementById("pause-mission-summary");
   dom.btnPauseResume = document.getElementById("btn-pause-resume");
   dom.btnPauseRestart = document.getElementById("btn-pause-restart");
+  dom.btnPauseSettings = document.getElementById("btn-pause-settings");
   dom.btnPauseInstructions = document.getElementById("btn-pause-instructions");
   dom.btnPauseMenu = document.getElementById("btn-pause-menu");
 
@@ -816,6 +818,10 @@ function bindUIEvents() {
   dom.btnSettingsClose.addEventListener("click", () => {
     AudioEngine.click();
     closeModal(dom.modalSettings);
+    if (state.screen === "game" && state.paused && !state.ended) {
+      renderPauseSummary();
+      openModal(dom.modalPause);
+    }
   });
 
   // HUD Controls
@@ -855,6 +861,15 @@ function bindUIEvents() {
     dom.modalPause.classList.add("hidden");
     requestRestartWithConfirmation();
   });
+
+  if (dom.btnPauseSettings) {
+    dom.btnPauseSettings.addEventListener("click", () => {
+      AudioEngine.click();
+      dom.modalPause.classList.add("hidden");
+      syncSettingsUI();
+      openModal(dom.modalSettings);
+    });
+  }
 
   dom.btnPauseInstructions.addEventListener("click", () => {
     AudioEngine.click();
@@ -1054,6 +1069,10 @@ function handleKeyDown(e) {
     if (key === "escape" && !e.repeat) {
       e.preventDefault();
       closeModal(dom.modalSettings);
+      if (state.screen === "game" && state.paused && !state.ended) {
+        renderPauseSummary();
+        openModal(dom.modalPause);
+      }
     }
     return;
   }
@@ -1392,6 +1411,26 @@ function handleWindowBlur() {
   autoPauseForBackground();
 }
 
+function getPauseSummaryData() {
+  return {
+    sector: state.level ? `${state.level.code}: ${state.level.name}` : "NONE",
+    moves: `${state.remainingMoves} / ${state.maxMoves}`,
+    time: formatElapsedTime(state.elapsedTime),
+    audio: state.progress.soundOn ? `${Math.round(clampVolume(state.progress.volume) * 100)}%` : "MUTED"
+  };
+}
+
+function renderPauseSummary() {
+  if (!dom.pauseMissionSummary || !state.level) return;
+  const info = getPauseSummaryData();
+  dom.pauseMissionSummary.innerHTML = `
+    <div class="stat-cell"><span class="k">SECTOR</span><span class="v">${info.sector}</span></div>
+    <div class="stat-cell"><span class="k">BUDGET LEFT</span><span class="v">${info.moves}</span></div>
+    <div class="stat-cell"><span class="k">MISSION TIME</span><span class="v">${info.time}</span></div>
+    <div class="stat-cell"><span class="k">AUDIO</span><span class="v">${info.audio}</span></div>
+  `;
+}
+
 function togglePause(forceState) {
   if (state.ended) return;
   state.paused = typeof forceState === "boolean" ? forceState : !state.paused;
@@ -1399,8 +1438,12 @@ function togglePause(forceState) {
     lastFrameTime = performance.now();
   }
   if (dom.modalPause) {
-    if (state.paused) openModal(dom.modalPause);
-    else closeModal(dom.modalPause);
+    if (state.paused) {
+      renderPauseSummary();
+      openModal(dom.modalPause);
+    } else {
+      closeModal(dom.modalPause);
+    }
   }
 }
 
@@ -5098,6 +5141,7 @@ if (typeof module !== "undefined" && module.exports) {
     isAnyModalOpen,
     openModal,
     closeModal,
+    getPauseSummaryData,
     trapModalTabFocus,
     handleKeyDown,
     navigateBackFromMenuScreen,
