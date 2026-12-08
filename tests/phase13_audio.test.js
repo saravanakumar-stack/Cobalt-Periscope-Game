@@ -318,3 +318,42 @@ test("Task 106: Volume clamping, mute toggle, UI sync, and zero-volume silence g
     game.state.progress.volume = prevVol;
   }
 });
+
+test("Task 107: AudioEngine.stopAll and dispose clean up active nodes, close context, and allow re-init", () => {
+  const prevWin = globalThis.window;
+  const prevSound = game.state.progress.soundOn;
+  const prevVol = game.state.progress.volume;
+  const harness = createMockAudioHarness();
+  globalThis.window = { AudioContext: harness.MockAudioContext };
+
+  try {
+    game.AudioEngine.ctx = null;
+    game.AudioEngine.activeNodes.clear();
+    game.AudioEngine.resetAvailability();
+    game.state.progress.soundOn = true;
+    game.state.progress.volume = 0.8;
+
+    game.AudioEngine.win(true);
+    assert.ok(game.AudioEngine.activeNodes.size >= 5);
+
+    // Muting mid-fanfare halts active nodes cleanly
+    game.toggleSound();
+    assert.equal(game.state.progress.soundOn, false);
+    assert.equal(game.AudioEngine.activeNodes.size, 0);
+
+    // Disposing closes AudioContext and clears cached reference safely
+    game.AudioEngine.dispose();
+    assert.equal(game.AudioEngine.ctx, null);
+    assert.equal(harness.getClosedCount(), 1);
+
+    // Re-enabling sound creates a fresh context cleanly
+    game.toggleSound();
+    assert.equal(game.state.progress.soundOn, true);
+    assert.ok(game.AudioEngine.ctx);
+  } finally {
+    game.AudioEngine.dispose();
+    globalThis.window = prevWin;
+    game.state.progress.soundOn = prevSound;
+    game.state.progress.volume = prevVol;
+  }
+});

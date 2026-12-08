@@ -308,6 +308,7 @@ const AudioEngine = {
   ctx: null,
   unavailable: false,
   lastCue: null,
+  activeNodes: new Set(),
 
   ensureContext() {
     if (!state.progress.soundOn || this.unavailable || typeof window === "undefined") {
@@ -369,7 +370,10 @@ const AudioEngine = {
 
       osc.connect(gain);
       gain.connect(ctx.destination);
+      const entry = { osc, gain };
+      this.activeNodes.add(entry);
       osc.onended = () => {
+        this.activeNodes.delete(entry);
         try {
           osc.disconnect();
           gain.disconnect();
@@ -382,6 +386,40 @@ const AudioEngine = {
       return true;
     } catch (err) {
       return false;
+    }
+  },
+
+  stopAll() {
+    for (const entry of Array.from(this.activeNodes)) {
+      this.activeNodes.delete(entry);
+      try {
+        if (entry.osc && typeof entry.osc.stop === "function") entry.osc.stop(0);
+      } catch (err) {
+        // Ignore already-stopped oscillators
+      }
+      try {
+        if (entry.osc && typeof entry.osc.disconnect === "function") entry.osc.disconnect();
+        if (entry.gain && typeof entry.gain.disconnect === "function") entry.gain.disconnect();
+      } catch (err) {
+        // Ignore cleanup errors on already-disconnected nodes
+      }
+    }
+  },
+
+  dispose() {
+    this.stopAll();
+    const ctx = this.ctx;
+    this.ctx = null;
+    this.lastCue = null;
+    if (ctx && ctx.state !== "closed" && typeof ctx.close === "function") {
+      try {
+        const res = ctx.close();
+        if (res && typeof res.catch === "function") {
+          res.catch(() => { });
+        }
+      } catch (err) {
+        // Ignore close errors in restricted contexts
+      }
     }
   },
 
@@ -1127,6 +1165,8 @@ function bindUIEvents() {
   window.addEventListener("keydown", handleKeyDown);
   document.addEventListener("visibilitychange", handleVisibilityChange);
   window.addEventListener("blur", handleWindowBlur);
+  window.addEventListener("pagehide", () => AudioEngine.dispose());
+  window.addEventListener("beforeunload", () => AudioEngine.dispose());
 
   // Canvas Click / Touch / Hover for Prism Rotation
   dom.canvas.addEventListener("pointerdown", handleCanvasPointerDown);
@@ -1753,6 +1793,8 @@ function toggleSound() {
   syncSettingsUI();
   if (state.progress.soundOn) {
     AudioEngine.click();
+  } else {
+    AudioEngine.stopAll();
   }
 }
 
