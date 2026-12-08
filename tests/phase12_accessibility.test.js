@@ -204,3 +204,13 @@ test("Task 95: Adjustable animation intensity supports full, subtle, and minimal
     game.state.progress.reducedMotion = prevReduced;
   }
 });
+
+test("Task 96: Text scaling allows browser zoom and supports overflow-safe rem layout containers", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const css = fs.readFileSync(path.join(__dirname, "..", "style.css"), "utf8");
+  assert.doesNotMatch(html, /user-scalable=no/);
+  assert.match(css, /html\s*\{[^}]*font-size:\s*100%/s);
+  assert.match(css, /\.title-card\s*\{[^}]*overflow-y:\s*auto/s);
+  assert.match(css, /\.game-hud\s*\{[^}]*overflow-y:\s*auto/s);
+  assert.match(css, /overflow-wrap:\s*anywhere/);
+});
