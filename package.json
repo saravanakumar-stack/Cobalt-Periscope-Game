@@ -1,0 +1,11 @@
+{
+  "name": "cobalt-periscope-game",
+  "version": "1.0.0",
+  "description": "G0865: Cobalt Periscope — HTML5 Canvas 2D puzzle-stealth game",
+  "private": true,
+  "scripts": {
+    "test": "node --test",
+    "lint:syntax": "node --check script.js",
+    "serve": "python -m http.server 8080"
+  }
+}
